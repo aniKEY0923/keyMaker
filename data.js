@@ -1,0 +1,175 @@
+// ㅁㅁ키우기 시제품: 수치와 글은 모두 이 파일에 모읍니다.
+// [기획]  기획메모 9차에 적힌 값
+// [임시]  기획에 숫자나 글이 없어 임시로 정한 값 (기획_질문.md 참고)
+
+// ───────── 캐릭터 카드: 이 블록만 바꾸면 이름과 모습이 바뀝니다 ─────────
+window.CHARACTER = {
+  gameTitle: '샤이니 키 키우기',            // [기획] 샘플 제목
+  name: '키',
+  homeName: '키의 집',
+  intro: '이미 데뷔한 아티스트.',            // [임시]
+  start: { perf: 0, myst: 0, soc: 0, cute: 0, scary: 0, humor: 0 },
+  startFans: 50000,
+  sprite: {                                   // 정면, 측면(오른쪽 보기), 후면
+    src: 'img/캐릭터_게임용.png',
+    w: 24, h: 45,
+    front: 0, side: 1, back: 2
+  },
+  food: { like: '당근카레', dislike: '고수샐러드' },   // [임시] 2단계 간식에서 씁니다
+  lines: {                                    // [임시] 말투
+    home:     ['오늘도 잘 해보자.', '이번 달은 뭘 할까?', '준비됐어.', '컨디션 괜찮아.'],
+    tired:    ['몸이 좀 무거워...', '조금만 쉬고 싶어.'],
+    sad:      ['요즘 좀 지치네.', '재미있는 거 없을까?'],
+    comeback: ['이번 달 끝에 컴백이야!', '컴백 준비, 떨린다.'],
+    praised:  ['헤헤, 고마워!', '힘이 난다!'],
+    care:     '힘들어... 쉬어도 돼?',
+    rest:     '고마워, 푹 잘게.',
+    sick:     '으으... 앓아누웠어.',
+    burnout:  '아무것도 하기 싫어.'
+  }
+};
+
+window.DATA = {
+  abilities: [
+    { id: 'perf',  name: '퍼포먼스', color: '#e0662a' },
+    { id: 'myst',  name: '신비',     color: '#8a5ad8' },
+    { id: 'soc',   name: '사교성',   color: '#1f9a86' },
+    { id: 'cute',  name: '귀여움',   color: '#d8508f' },
+    { id: 'scary', name: '스캐어리', color: '#2f6fe0' },
+    { id: 'humor', name: '유머',     color: '#c0941a' }
+  ],
+
+  rules: {
+    months: 60,              // [기획] 5년
+    slots: 4,                // [기획]
+    gainRate: 0.4,           // [기획] 표의 점수 x 0.4
+    abilityMax: 100,         // [기획]
+    startStamina: 100,
+    startMood: 70,
+    // 앓아눕기, 번아웃
+    sickRestStamina: 60,     // 앓아누우면 한 칸 쉬고 체력 60
+    burnoutStamina: 30,      // [기획] 체력 30 이하이면서
+    burnoutMood: 20,         // [기획] 기분 20 이하
+    burnoutSlots: 2,
+    burnoutRecover: { stamina: 80, mood: 70 }
+  },
+
+  // [임시] 기획에 숫자가 없는 값
+  temp: {
+    lowStamina: 30,          // 칸을 시작할 때 체력이 이 이하이면
+    lowStaminaFactor: 0.5,   // 능력과 팬이 이만큼만 오름
+    careStamina: 30,         // 이 이하이면 "쉬게 하기" 말풍선
+    careMood: 25,
+    praiseMood: 10,          // 칭찬: 기분 +10, 달마다 한 번
+    // 활동 성공: score = (그 스케줄이 보는 능력 평균 + 기분) / 2   (0~100)
+    star3Base: 0.10, star3Per: 0.50,   // 별 셋 확률 = 0.10 + 0.50 x score/100
+    star1Base: 0.35, star1Per: 0.30,   // 별 하나 확률 = 0.35 - 0.30 x score/100
+    star1LowMood: 30, star1LowMoodAdd: 0.25,   // 기분 30 미만이면 +0.25
+    starFans: [0.3, 1, 2],   // 별 하나, 둘, 셋일 때 팬 배수
+    star1Mood: -5            // 별 하나면 기분 추가 감소
+  },
+
+  tabs: [
+    { id: 'work',  name: '작업' },
+    { id: 'act',   name: '활동' },
+    { id: 'daily', name: '일상' }
+  ],
+
+  // [기획] 제안 21. fans(팬 기본 증가)와 대사는 [임시]
+  // act: true 인 것만 별(성공 여부)이 붙습니다
+  schedules: [
+    { id: 'dance',   tab: 'work', name: '안무 연습', short: '안무', place: 'practice', points: { perf: 3, scary: 1 }, stamina: -12, mood: -7, lines: ['동작이 몸에 붙는다.', '한 번만 더 해 볼게.'] },
+    { id: 'vocal',   tab: 'work', name: '보컬 연습', short: '보컬', place: 'practice', points: { perf: 2, myst: 2 }, stamina: -10, mood: -5, lines: ['목소리가 잘 풀렸어.', '이 음, 마음에 들어.'] },
+    { id: 'lyrics',  tab: 'work', name: '작사 작업', short: '작사', place: 'studio',   points: { myst: 3, humor: 1 }, stamina: -8, mood: -6, lines: ['한 줄이 떠올랐다.', '밤이 되니 써지네.'] },
+    { id: 'meeting', tab: 'work', name: '앨범 회의', short: '회의', place: 'studio',   points: { soc: 2, humor: 2 }, stamina: -6, mood: -5, lines: ['아이디어가 쏟아졌어.', '다들 의견이 많네.'] },
+
+    { id: 'music',   tab: 'act', act: true, broadcast: true, name: '음악방송', short: '음방',   place: 'stage',   points: { perf: 2, cute: 2 }, stamina: -15, mood: -4, fans: 6000 },
+    { id: 'variety', tab: 'act', act: true, broadcast: true, name: '예능',     short: '예능',   place: 'variety', points: { humor: 3, soc: 1 }, stamina: -12, mood: -3, fans: 10000 },
+    { id: 'radio',   tab: 'act', act: true, broadcast: true, name: '라디오',   short: '라디오', place: 'radio',   points: { soc: 3, myst: 1 }, stamina: -8, mood: -1, fans: 3000 },
+    { id: 'photo',   tab: 'act', act: true, name: '화보 촬영', short: '화보', place: 'photo', points: { cute: 3, scary: 1 }, stamina: -12, mood: -3, fans: 7000, unlock: { fans: 100000 } },
+    { id: 'drama',   tab: 'act', act: true, name: '드라마나 뮤지컬 출연', button: '드라마, 뮤지컬', short: '드라마', place: 'photo', points: { scary: 3, perf: 1 }, stamina: -15, mood: -6, fans: 8000, unlock: { ability: 'scary', value: 15 } },
+    { id: 'concert', tab: 'act', act: true, name: '단독 콘서트', short: '콘서트', place: 'concert', points: { perf: 2, soc: 1, scary: 1 }, stamina: -22, mood: 6, fans: 20000, unlock: { fans: 300000 } },
+
+    { id: 'walk',    tab: 'daily', name: '산책',      short: '산책',    place: 'park',    points: { myst: 2, scary: 1 }, stamina: 10, mood: 8, lines: ['바람이 좋다.', '조금 멀리 걸었어.'] },
+    { id: 'bath',    tab: 'daily', name: '목욕',      short: '목욕',    place: 'bath',    points: { cute: 3 },           stamina: 12, mood: 8, lines: ['뽀송뽀송해.', '거품 가득!'] },
+    { id: 'exhibit', tab: 'daily', name: '전시 관람', short: '전시',    place: 'gallery', points: { scary: 2, myst: 1 }, stamina: 6,  mood: 7, lines: ['저 그림, 오래 남아.', '영감을 얻었어.'] },
+    { id: 'netflix', tab: 'daily', name: '넷플릭스',  short: '넷플',    place: 'home',    points: { humor: 2, scary: 1 }, stamina: 8, mood: 9, lines: ['한 편만 더...', '이거 너무 웃겨.'] },
+    { id: 'cook',    tab: 'daily', name: '요리',      short: '요리',    place: 'kitchen', points: { soc: 2, humor: 1 },  stamina: 6,  mood: 9, lines: ['맛있게 됐다!', '다음엔 나눠 먹자.'] },
+    { id: 'garden',  tab: 'daily', name: '가드닝',    short: '가드닝',  place: 'garden',  points: { cute: 2, soc: 1 },   stamina: 10, mood: 9, lines: ['새 잎이 났어.', '쑥쑥 자라라.'] },
+    { id: 'sleep',   tab: 'daily', name: '푹 자기',   short: '푹 자기', place: 'bed',     points: {},                    stamina: 35, mood: 4, lines: ['잘 잤다.', '쿨... 쿨...'] }
+  ],
+
+  // [임시] 활동의 별 하나, 둘, 셋 대사
+  actLines: {
+    music:   ['오늘은 좀 떨렸어.', '무대, 무난했어.', '오늘 무대, 감이 좋았어.'],
+    variety: ['타이밍을 놓쳤어...', '그럭저럭 웃겼어.', '방금 그거 방송 나가!'],
+    radio:   ['말이 자꾸 꼬였어.', '편하게 얘기했어.', '사연에 같이 울컥했어.'],
+    photo:   ['표정이 어색했나.', '컷이 괜찮게 나왔어.', '이건 표지감이야.'],
+    drama:   ['NG를 많이 냈어.', '장면은 잘 넘겼어.', '감독님이 박수 쳤어.'],
+    concert: ['음향이 아쉬웠어.', '다 같이 즐겼어.', '객석이 떠나갈 듯했어!']
+  },
+
+  places: {   // 장면 이름 (그림은 scenes.js)
+    home: '집', practice: '연습실', studio: '작업실', stage: '음악방송 무대', concert: '콘서트장',
+    variety: '예능 스튜디오', radio: '라디오 부스', photo: '촬영장', park: '공원', gallery: '전시장',
+    bath: '욕실', kitchen: '부엌', garden: '마당', bed: '침실'
+  },
+
+  comeback: {
+    mainMin: 50,          // [기획]
+    subMin: 35,           // [기획]  주 >= 보조
+    gap: 6,               // [기획] 컴백 사이 6달 이상
+    moodDivisor: 4,       // [기획] 점수 = 주 x 2 + 보조 + 기분/4
+    // [임시] 점수가 앞에서부터 이 값 이상이면 1위, 2위 ... 9위. 모두 못 넘으면 10위
+    rankScore: [200, 190, 182, 175, 168, 162, 156, 150, 142],
+    rankFans:  [150000, 120000, 100000, 80000, 65000, 55000, 45000, 35000, 25000, 20000],   // [임시] 1위~10위
+    comments: [           // [임시] 팬의 한마디: 1~3위, 4~7위, 8~10위
+      ['이번 컨셉 미쳤다!', '1년 내내 들을 거야.', '무대 천재 아니야?'],
+      ['이번 것도 좋다.', '점점 더 잘하네.', '의상 너무 잘 어울려.'],
+      ['다음이 더 기대돼.', '난 이 노래 좋은데!', '천천히 가자, 응원해.']
+    ]
+  },
+
+  // 엔딩 판정 기준 [기획] 제안 29, 34
+  endingRules: { burnouts: 3, snacks: 20, allMin: 48, allComebacks: 3 },
+
+  // ───────── 엔딩 카드: 이름표와 글 (이름표는 [기획], 글과 색은 [임시]) ─────────
+  endings: [
+    { id: 'gasoline', name: '가솔린 키',      main: 'perf',  sub: 'soc',   color: '#c8402a', text: '무대에 불이 붙었고, 모두가 함께 달렸다.' },
+    { id: 'badlove',  name: '배드러브 키',    main: 'perf',  sub: 'myst',  color: '#5a3a9a', text: '다섯 해의 끝, 무대 위의 잔상이 오래 남았다.' },
+    { id: 'freak',    name: '프릭키',         main: 'perf',  sub: 'humor', color: '#d86a1a', text: '정해진 틀은 없었다. 춤은 점점 자유로워졌다.' },
+    { id: 'unreal',   name: '언릴키',         main: 'myst',  sub: 'perf',  color: '#3a4a8a', text: '진짜인지 꿈인지 모를 무대를 남겼다.' },
+    { id: 'occult',   name: '오컬트키',       main: 'myst',  sub: 'cute',  color: '#4a2a5a', text: '작은 부적 같은 노래들이 하나씩 쌓였다.' },
+    { id: 'count',    name: '백작 키',        main: 'myst',  sub: 'soc',   color: '#6a1a2a', text: '밤마다 손님을 맞는 우아한 주인이 되었다.' },
+    { id: 'creature', name: '크리쳐 키',      main: 'myst',  sub: 'scary', color: '#2a5a4a', text: '이름 붙일 수 없는 존재가 되어 돌아왔다.' },
+    { id: 'intern',   name: '굿앤그 인턴 키', main: 'soc',   sub: 'perf',  color: '#2a7a6a', text: '누구와도 합이 맞는, 모두가 찾는 사람이 되었다.' },
+    { id: 'dad',      name: '꼼가 아빠 키',   main: 'soc',   sub: 'cute',  color: '#5a6a7a', text: '다정한 손길로 주변을 챙기는 사람이 되었다.' },
+    { id: 'beom',     name: '범동이 키',      main: 'soc',   sub: 'humor', color: '#c89a3a', text: '어딜 가나 웃음과 친구가 따라다녔다.' },
+    { id: 'alien',    name: '왹져공주 키',    main: 'cute',  sub: 'myst',  color: '#5ac8a0', text: '저 먼 별에서 온 공주님이라는 말을 들었다.' },
+    { id: 'angel',    name: '천사 키',        main: 'cute',  sub: 'soc',   color: '#a8c8e8', text: '곁에 있는 것만으로 마음이 놓이는 사람.' },
+    { id: 'mochi',    name: '말랑콩떡 키',    main: 'cute',  sub: 'humor', color: '#e8a0b0', text: '말랑말랑한 웃음으로 모두를 녹였다.' },
+    { id: 'hunter',   name: '헌터 키',        main: 'scary', sub: 'perf',  color: '#7a2a1a', text: '사냥하듯 무대를 낚아채는 사람이 되었다.' },
+    { id: 'blackhunter', name: '헌터 검정키', main: 'scary', sub: 'myst',  color: '#1a1a24', text: '어둠 속에서 조용히, 그러나 정확하게.' },
+    { id: 'villain',  name: '빌런 키',        main: 'scary', sub: 'soc',   color: '#5a1a6a', text: '미워할 수 없는 악당이 무대를 지배했다.' },
+    { id: 'killer',   name: '킬러 키',        main: 'scary', sub: 'humor', color: '#8a1a1a', text: '웃다가도 서늘해지는 한 방을 가졌다.' },
+    { id: 'itbeom',   name: '잇범 키',        main: 'humor', sub: 'cute',  color: '#e8b82a', text: '요즘 가장 유행하는 웃음의 주인공.' },
+    { id: 'allround', name: '만능 엔터테이너', special: true, color: '#c89a2a', text: '못 하는 것이 없는 사람이 되었다.' },
+    { id: 'rest',     name: '쉬어 가는 해',    special: true, color: '#4a8aa8', text: '잠시 쉬어 갔다. 그리고 환하게 돌아왔다.' },
+    { id: 'chubby',   name: '뚱키',            special: true, color: '#d87a3a', text: '맛있게 먹은 다섯 해. 볼이 통통해졌다.' },
+    { id: 'preparing', name: '다음 앨범 준비 중', special: true, color: '#6a6a7a', text: '아직 꺼내지 않은 이야기가 많이 남았다.' }
+  ],
+
+  // [임시] 컴백 횟수에 따른 한 줄 (제안 29) : 0번, 1번, 2번, 3번 이상
+  endingComebackLines: [
+    '새 앨범은 서랍 속에서 때를 기다린다.',
+    '단 한 번의 컴백이 모두의 기억에 남았다.',
+    '두 번의 컴백으로 색깔이 또렷해졌다.',
+    '컴백마다 새로운 모습으로 놀라게 했다.'
+  ],
+  // [임시] 팬 수에 따른 마지막 줄 (제안 33)
+  endingFanLines: [
+    { min: 0,       text: '작은 공연장을 가득 채웠다.' },
+    { min: 500000,  text: '큰 공연장이 매진됐다.' },
+    { min: 1200000, text: '월드 투어를 돌았다.' }
+  ]
+};

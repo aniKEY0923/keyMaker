@@ -1,0 +1,295 @@
+// 게임 규칙. 화면과 무관해서 도구/시험.html 에서 자동으로 여러 판을 돌릴 수 있습니다.
+(function () {
+  const D = window.DATA, C = window.CHARACTER, R = D.rules, T = D.temp;
+  const AB = D.abilities.map(a => a.id);
+  const SCHED = {};
+  D.schedules.forEach(s => { SCHED[s.id] = s; });
+  const ENDING = {};
+  D.endings.forEach(e => { ENDING[e.id] = e; });
+  const CONCEPTS = D.endings.filter(e => !e.special);
+
+  const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
+  const round1 = v => Math.round(v * 10) / 10;
+  const abName = id => D.abilities.find(a => a.id === id).name;
+  const emptyPlan = () => new Array(R.slots).fill(null);
+
+  let rng = Math.random;
+
+  function newState() {
+    const stats = {}, raised = {};
+    AB.forEach(a => { stats[a] = C.start[a] || 0; raised[a] = 0; });
+    return {
+      v: 1,
+      month: 1,
+      stats,
+      raised,              // 능력을 올린 스케줄 횟수 (엔딩 동점 처리)
+      stamina: R.startStamina,
+      mood: R.startMood,
+      fans: C.startFans,
+      plan: emptyPlan(),
+      lastPlan: null,
+      praised: false,
+      restQueue: [],       // 앓아눕기, 번아웃으로 쉴 칸
+      sickCount: 0,
+      burnouts: 0,
+      snacks: 0,           // 2단계 간식
+      comeback: null,      // { month, list }
+      lastComeback: null,
+      comebacks: [],       // { month, id, rank, score, fans }
+      phase: 'home',       // home, watch, result, pick, stage, ending
+      slot: 0,
+      run: null,
+      ending: null,
+      playMs: 0
+    };
+  }
+
+  function isUnlocked(state, id) {
+    const u = SCHED[id].unlock;
+    if (!u) return true;
+    if (u.fans != null) return state.fans >= u.fans;
+    return state.stats[u.ability] >= u.value;
+  }
+
+  function lockText(id) {
+    const u = SCHED[id].unlock;
+    if (!u) return '';
+    if (u.fans != null) return '팬 ' + fmtFans(u.fans) + '이면 열려요';
+    return abName(u.ability) + ' ' + u.value + '이면 열려요';
+  }
+
+  function fmtFans(n) {
+    if (n < 10000) return Math.round(n).toLocaleString('en-US');
+    const man = n / 10000;
+    if (man >= 100) return Math.floor(man) + '만';
+    return (Math.floor(man * 10) / 10) + '만';
+  }
+
+  function dateLabel(month) {
+    const m = Math.min(month, R.months);
+    return { year: Math.floor((m - 1) / 12) + 1, mon: (m - 1) % 12 + 1 };
+  }
+
+  const canStart = state => state.plan.every(Boolean);
+
+  function praise(state) {
+    if (state.praised) return false;
+    state.praised = true;
+    state.mood = clamp(state.mood + T.praiseMood, 0, 100);
+    return true;
+  }
+
+  function startMonth(state) {
+    if (!canStart(state)) return false;
+    state.phase = 'watch';
+    state.slot = 0;
+    state.run = {
+      stats: Object.assign({}, state.stats),
+      fans: state.fans,
+      unlocked: D.schedules.filter(s => isUnlocked(state, s.id)).map(s => s.id),
+      log: [],
+      news: []
+    };
+    return true;
+  }
+
+  // 다음에 지나갈 칸이 무엇인지
+  function peekSlot(state) {
+    if (state.restQueue.length) return { kind: state.restQueue[0], id: null, care: false };
+    const id = state.plan[state.slot];
+    const care = id !== 'sleep' && (state.stamina <= T.careStamina || state.mood <= T.careMood);
+    return { kind: 'sched', id, care };
+  }
+
+  function rollStars(state, s) {
+    let sum = 0, w = 0;
+    for (const k in s.points) { sum += state.stats[k] * s.points[k]; w += s.points[k]; }
+    const score = ((w ? sum / w : 0) + state.mood) / 2 / 100;
+    const p3 = T.star3Base + T.star3Per * score;
+    let p1 = T.star1Base - T.star1Per * score;
+    if (state.mood < T.star1LowMood) p1 += T.star1LowMoodAdd;
+    const r = rng();
+    if (r < p3) return 3;
+    if (r > 1 - p1) return 1;
+    return 2;
+  }
+
+  function playSlot(state, rest) {
+    const next = peekSlot(state);
+    const res = { kind: next.kind, id: null, stars: 0, gains: {}, fans: 0, rested: false, low: false, events: [] };
+
+    if (next.kind === 'sick') {
+      state.restQueue.shift();
+      state.stamina = R.sickRestStamina;
+    } else if (next.kind === 'burnout') {
+      state.restQueue.shift();
+      state.stamina = R.burnoutRecover.stamina;
+      state.mood = R.burnoutRecover.mood;
+    } else {
+      let id = next.id;
+      if (rest && id !== 'sleep') { id = 'sleep'; res.rested = true; }
+      const s = SCHED[id];
+      res.id = id;
+      const factor = state.stamina <= T.lowStamina ? T.lowStaminaFactor : 1;
+      res.low = factor < 1 && Object.keys(s.points).length > 0;
+      if (s.act) res.stars = rollStars(state, s);
+      for (const k in s.points) {
+        const before = state.stats[k];
+        state.stats[k] = round1(Math.min(R.abilityMax, before + s.points[k] * R.gainRate * factor));
+        res.gains[k] = round1(state.stats[k] - before);
+        state.raised[k]++;
+      }
+      if (s.fans) {
+        res.fans = Math.round(s.fans * T.starFans[res.stars - 1] * factor / 100) * 100;
+        state.fans += res.fans;
+      }
+      const dMood = s.mood + (res.stars === 1 ? T.star1Mood : 0);
+      state.stamina = clamp(state.stamina + s.stamina, 0, 100);
+      state.mood = clamp(state.mood + dMood, 0, 100);
+
+      // 번아웃이 앓아눕기보다 먼저
+      if (state.stamina <= R.burnoutStamina && state.mood <= R.burnoutMood) {
+        state.burnouts++;
+        for (let i = 0; i < R.burnoutSlots; i++) state.restQueue.push('burnout');
+        res.events.push('burnout');
+      } else if (state.stamina <= 0) {
+        state.sickCount++;
+        state.restQueue.push('sick');
+        res.events.push('sick');
+      }
+    }
+    state.run.log.push(res);
+    state.slot++;
+    return res;
+  }
+
+  function eligibleConcepts(state) {
+    const used = state.comebacks.map(c => c.id);
+    const cb = D.comeback;
+    return CONCEPTS.filter(c =>
+      !used.includes(c.id) &&
+      state.stats[c.main] >= cb.mainMin &&
+      state.stats[c.sub] >= cb.subMin &&
+      state.stats[c.main] >= state.stats[c.sub]
+    ).map(c => c.id);
+  }
+
+  function finishMonth(state) {
+    const news = state.run.news;
+    news.length = 0;
+    if (state.run.log.some(r => r.events.includes('burnout'))) news.push({ type: 'burnout' });
+    if (state.run.log.some(r => r.events.includes('sick'))) news.push({ type: 'sick' });
+
+    if (state.comeback && state.comeback.month === state.month) {
+      news.push({ type: 'comebackNow' });
+    } else if (!state.comeback && state.month < R.months &&
+      (state.lastComeback == null || state.month + 1 - state.lastComeback >= D.comeback.gap)) {
+      const list = eligibleConcepts(state);
+      if (list.length) {
+        state.comeback = { month: state.month + 1, list };
+        news.push({ type: 'comebackNext' });
+      }
+    }
+    D.schedules.forEach(s => {
+      if (s.unlock && isUnlocked(state, s.id) && !state.run.unlocked.includes(s.id)) news.push({ type: 'unlock', id: s.id });
+    });
+    state.phase = 'result';
+  }
+
+  // 컴백 고르기 목록: 예고 때 조건이 맞은 것 + 그 사이에 새로 맞은 것
+  function pickList(state) {
+    const set = new Set(state.comeback ? state.comeback.list : []);
+    eligibleConcepts(state).forEach(id => set.add(id));
+    return CONCEPTS.map(c => c.id).filter(id => set.has(id))
+      .sort((a, b) => stageScore(state, b) - stageScore(state, a));
+  }
+
+  function stageScore(state, id) {
+    const c = ENDING[id];
+    return state.stats[c.main] * 2 + state.stats[c.sub] + state.mood / D.comeback.moodDivisor;
+  }
+
+  function rankOf(score) {
+    const i = D.comeback.rankScore.findIndex(v => score >= v);
+    return i < 0 ? D.comeback.rankScore.length + 1 : i + 1;
+  }
+
+  function afterResult(state) {
+    if (state.comeback && state.comeback.month === state.month) state.phase = 'pick';
+    else nextMonth(state);
+  }
+
+  function doComeback(state, id) {
+    const score = stageScore(state, id);
+    const rank = rankOf(score);
+    const fans = D.comeback.rankFans[rank - 1];
+    const group = D.comeback.comments[rank <= 3 ? 0 : rank <= 7 ? 1 : 2];
+    const rec = { month: state.month, id, rank, score: Math.round(score), fans, comment: group[Math.floor(rng() * group.length)] };
+    state.fans += fans;
+    state.comebacks.push(rec);
+    state.lastComeback = state.month;
+    state.comeback = null;
+    state.phase = 'stage';
+    return rec;
+  }
+
+  function nextMonth(state) {
+    state.lastPlan = state.plan.slice();
+    state.plan = emptyPlan();
+    state.praised = false;
+    state.run = null;
+    state.slot = 0;
+    if (state.month >= R.months) {
+      state.ending = judge(state);
+      state.phase = 'ending';
+      return;
+    }
+    state.month++;
+    state.phase = 'home';
+  }
+
+  function fillLast(state) {
+    if (!state.lastPlan || !state.lastPlan.every(Boolean)) return false;
+    state.plan = state.lastPlan.slice();
+    return true;
+  }
+
+  // 능력 높은 순. 같은 값이면 그 능력을 올린 스케줄을 더 많이 한 쪽 (제안 35)
+  function rankedAbilities(state) {
+    return AB.slice().sort((a, b) => (state.stats[b] - state.stats[a]) || (state.raised[b] - state.raised[a]) || (AB.indexOf(a) - AB.indexOf(b)));
+  }
+
+  // 엔딩 판정 (제안 29, 34, 49)
+  function judge(state) {
+    const E = D.endingRules;
+    if (state.burnouts >= E.burnouts) return 'rest';
+    if (state.snacks >= E.snacks) return 'chubby';
+    if (AB.every(a => state.stats[a] >= E.allMin) && state.comebacks.length >= E.allComebacks) return 'allround';
+    const done = state.comebacks.map(c => c.id);
+    const [a, b] = rankedAbilities(state);
+    const top = CONCEPTS.find(c => c.main === a && c.sub === b);
+    if (top && done.includes(top.id)) return top.id;
+    if (!done.length) return 'preparing';
+    const sum = id => state.stats[ENDING[id].main] + state.stats[ENDING[id].sub];
+    return done.slice().sort((x, y) => (sum(y) - sum(x)) || (state.stats[ENDING[y].main] - state.stats[ENDING[x].main]))[0];
+  }
+
+  function endingTexts(id, comebackCount, fans) {
+    const e = ENDING[id];
+    const fanLine = D.endingFanLines.filter(f => fans >= f.min).pop().text;
+    return {
+      name: e.name,
+      color: e.color,
+      lines: [e.text, D.endingComebackLines[Math.min(comebackCount, 3)], fanLine],
+      summary: '컴백 ' + comebackCount + '번, 팬 ' + fmtFans(fans)
+    };
+  }
+
+  window.Rules = {
+    AB, SCHED, ENDING, CONCEPTS,
+    setRng: f => { rng = f; },
+    abName, fmtFans, dateLabel, newState, isUnlocked, lockText, canStart, praise,
+    startMonth, peekSlot, playSlot, finishMonth, afterResult, eligibleConcepts, pickList,
+    stageScore, rankOf, doComeback, nextMonth, fillLast, rankedAbilities, judge, endingTexts
+  };
+})();

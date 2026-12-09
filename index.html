@@ -1,0 +1,31 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<title>ㅁㅁ키우기 시제품</title>
+<style>
+  html,body{margin:0;height:100%;overflow:hidden;background:#151236}
+  body{display:flex;align-items:center;justify-content:center}
+  #screen{display:block;image-rendering:pixelated;touch-action:none;user-select:none;-webkit-tap-highlight-color:transparent;cursor:pointer}
+  #turn{display:none}
+  @media (orientation:portrait) and (pointer:coarse){
+    #turn{display:flex;position:fixed;inset:0;align-items:center;justify-content:center;background:#151236;color:#fffdf5;font:700 18px "Malgun Gothic",sans-serif;z-index:5}
+  }
+</style>
+</head>
+<body>
+<canvas id="screen" width="320" height="180"></canvas>
+<div id="turn">화면을 가로로 돌려 주세요</div>
+<script src="font.js"></script>
+<script src="data.js"></script>
+<script src="rules.js"></script>
+<script src="scenes.js"></script>
+<script src="ui.js"></script>
+<script src="dev.js"></script>
+<script>
+  UI.init(document.getElementById('screen'));
+  DevShot(new URLSearchParams(location.search).get('shot'));
+</script>
+</body>
+</html>
