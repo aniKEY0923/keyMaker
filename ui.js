@@ -118,13 +118,13 @@
   const DAYS = ['월', '화', '수', '목', '금', '토', '일'];
   const dateText = () => { const d = R.dateLabel(state.week); return d.year + '년차 ' + d.mon + '월 ' + d.week + '주'; };
 
-  function weekSlots(selected, fn) {
+  function weekSlots(selected, fn, y = 24) {
     for (let i = 0; i < D.rules.slots; i++) {
       const x = 6 + i * 44;
       const id = state.plan[i];
-      paper(x, 24, 42, 17, i === selected ? COL.on : COL.paper);
-      textC(id ? R.SCHED[id].short : DAYS[i], x + 21, 26, id ? COL.ink : COL.mute);
-      if (fn) hit('week' + i, x, 24, 42, 17, () => fn(i));
+      paper(x, y, 42, 17, i === selected ? COL.on : COL.paper);
+      textC(id ? R.SCHED[id].short : DAYS[i], x + 21, y + 2, id ? COL.ink : COL.mute);
+      if (fn) hit('week' + i, x, y, 42, 17, () => fn(i));
     }
   }
 
@@ -367,24 +367,38 @@
   function drawPlan() {
     if (tall) return phone.plan();
     rect(0, 0, 320, 180, COL.base);
+    // 방을 위로 당겨 바닥과 키가 위쪽 띠에 보이게 합니다
+    g.save();
+    g.beginPath(); g.rect(0, 0, 320, 67); g.clip();
+    g.translate(0, -80);
+    S.draw(g, 'home', ui.now);
+    g.restore();
+    S.character(g, 106, 64 - Math.floor(ui.now / 600) % 2, 'front', false, 1);
     button('back', 4, 4, 68, 17, '< 집으로', '', () => { ui.showPlan = false; });
-    dark(76, 4, 112, 17, dateText());
-    weekSlots(ui.sel, i => { ui.sel = i; ui.preview = state.plan[i]; ui.note = ''; });
+    dark(4, 25, 84, 17, R.dateLabel(state.week).mon + '월 ' + R.dateLabel(state.week).week + '주');
+
+    // 고른 스케줄의 효과는 키 옆에
+    paper(128, 4, 188, 59);
+    let lines = previewLines(ui.preview);
+    if (ui.note) lines = [lines[0], ui.note];
+    let ty = 6;
+    lines.forEach((t, i) => t.split('   ').forEach(part => wrap(part, 180).forEach(l => {
+      if (ty > 50) return;
+      text(l, 132, ty, ui.note && i === 1 ? '#b8402a' : COL.ink);
+      ty += 13;
+    })));
+
+    weekSlots(ui.sel, i => { ui.sel = i; ui.preview = state.plan[i]; ui.note = ''; }, 70);
 
     // 갈래마다 한 줄. 어느 스케줄이든 한 번 누르면 들어갑니다
     D.tabs.forEach((t, row) => {
-      const y = 46 + row * 24;
-      text(t.name, 4, y + 5, COL.paper);
+      const y = 91 + row * 21;
+      text(t.name, 4, y + 3, COL.paper);
       D.schedules.filter(s => s.tab === t.id).forEach((s, i) => {
         const open = R.isUnlocked(state, s.id);
-        button('s_' + s.id, 30 + i * 41, y, 39, 20, s.short, !open ? 'lk' : ui.preview === s.id ? 'on' : '', () => chooseSchedule(s.id));
+        button('s_' + s.id, 30 + i * 41, y, 39, 18, s.short, !open ? 'lk' : ui.preview === s.id ? 'on' : '', () => chooseSchedule(s.id));
       });
     });
-
-    paper(4, 120, 312, 31);
-    let lines = previewLines(ui.preview);
-    if (ui.note) lines = [lines[0], ui.note];
-    lines.forEach((t, i) => text(t, 9, 122 + i * 13, ui.note && i === 1 ? '#b8402a' : COL.ink));
     hud();
     const hasLast = !!state.lastPlan;
     button('last', 142, 156, 52, 20, '지난 주', hasLast ? '' : 'lk', () => {

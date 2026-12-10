@@ -120,28 +120,35 @@
     function plan() {
       const s = st();
       rect(0, 0, W, H, COL.base);
+      const c = g();
+      c.save();
+      c.beginPath(); c.rect(0, 0, W, 80); c.clip();
+      c.translate(-40, -56);
+      S.draw(c, 'home', ui.now);
+      c.restore();
+      S.character(g(), MID, 78 - Math.floor(ui.now / 600) % 2, 'front', false, 1);
       button('back', 6, 6, 70, 20, '< 집으로', '', () => { ui.showPlan = false; });
-      dark(84, 6, 150, 20, h.dateText());
-      week(34, ui.sel, i => { ui.sel = i; ui.preview = s.plan[i]; ui.note = ''; });
+      dark(150, 6, 84, 20, R.dateLabel(s.week).mon + '월 ' + R.dateLabel(s.week).week + '주');
+      week(83, ui.sel, i => { ui.sel = i; ui.preview = s.plan[i]; ui.note = ''; });
       // 갈래마다 새 줄에서 시작하고 한 줄에 네 칸
-      let y = 86;
+      let y = 130;
       D.tabs.forEach(t => {
         const list = D.schedules.filter(x => x.tab === t.id);
         text(t.name, 8, y, COL.on);
-        y += 16;
+        y += 14;
         list.forEach((x, i) => {
           const open = R.isUnlocked(s, x.id);
-          button('s_' + x.id, 6 + (i % 4) * 58, y + Math.floor(i / 4) * 28, 54, 23, x.short, !open ? 'lk' : ui.preview === x.id ? 'on' : '', () => act.choose(x.id));
+          button('s_' + x.id, 6 + (i % 4) * 58, y + Math.floor(i / 4) * 24, 54, 21, x.short, !open ? 'lk' : ui.preview === x.id ? 'on' : '', () => act.choose(x.id));
         });
-        y += Math.ceil(list.length / 4) * 28 + 4;
+        y += Math.ceil(list.length / 4) * 24 + 2;
       });
-      paper(6, 296, 228, 62);
+      paper(6, 300, 228, 60);
       let lines = h.previewLines(ui.preview);
       if (ui.note) lines = [lines[0], ui.note];
-      let ty = 300;
+      let ty = 303;
       // 긴 줄은 나눠 담고, 칸을 넘는 줄은 버립니다
       lines.forEach((t, i) => wrap(t.replace('   ', ' '), 218).forEach(l => {
-        if (ty + 12 > 356) return;
+        if (ty + 12 > 359) return;
         text(l, 11, ty, ui.note && i === 1 ? '#b8402a' : COL.ink);
         ty += 13;
       }));
