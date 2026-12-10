@@ -12,6 +12,7 @@
 
   let canvas, g;
   let state = null;
+  let tall = false, phone = null;   // 폰 세로 화면
   const ui = {
     screen: 'title',      // title, game, preview
     hits: [],
@@ -127,8 +128,67 @@
     }
   }
 
+  // ───────── 가로와 세로 화면이 같이 쓰는 동작 ─────────
+  const fillId = () => ui.preview && R.isUnlocked(state, ui.preview) ? ui.preview : null;
+  const act = {
+    fillId,
+    startNew: () => startNew(),
+    newGame() { const saved = loadSave(); if (saved && saved.phase !== 'ending') ui.confirmNew = true; else startNew(); },
+    resume() {
+      const saved = loadSave();
+      if (!saved) return toast('저장된 게임이 없어요');
+      state = saved;
+      enterGame();
+      askProfile();
+    },
+    talk() { ui.bubble = { text: homeLine(), week: state.week }; },
+    praise() {
+      if (!R.praise(state)) return toast('칭찬은 주마다 한 번');
+      ui.bubble = { text: pick(C.lines.praised), week: state.week };
+      toast('기분 +' + D.temp.praiseMood);
+      save();
+    },
+    celebrate() {
+      const fans = R.celebrate(state);
+      ui.bubble = { text: pick(C.lines.birthday), week: state.week };
+      toast(fans ? '팬 +' + R.fmtFans(fans) : '기분이 좋아졌어요');
+      save();
+    },
+    gift() {
+      const item = R.takeGift(state);
+      ui.bubble = { text: item + ', 마음에 들어?', week: state.week };
+      toast(item + '을(를) 받았어요');
+      save();
+    },
+    choose: id => chooseSchedule(id),
+    fillLast() {
+      if (!R.fillLast(state)) return toast('지난 주가 아직 없어요');
+      ui.sel = 0; ui.preview = state.plan[0]; save();
+    },
+    fill() {
+      const id = fillId();
+      if (!id) return toast('스케줄을 먼저 골라 주세요');
+      state.plan = state.plan.map(v => v || id);
+      save();
+    },
+    start() {
+      if (!R.startMonth(state)) return toast('7일을 모두 채워 주세요');
+      ui.showPlan = false;
+      ui.scene = null;
+      save();
+    },
+    next() { if (ui.scene.stage === 'enter') resolveScene(false); else advanceScene(); },
+    rest: () => resolveScene(true),
+    skip: () => skipMonth(),
+    afterResult() { R.afterResult(state); ui.pickIdx = ui.pickPage = 0; save(); },
+    comeback(id) { R.doComeback(state, id); save(); },
+    nextWeek() { R.nextMonth(state); save(); },
+    closePreview() { ui.screen = ui.endingPreview.back; ui.endingPreview = null; }
+  };
+
   // ───────── 타이틀 ─────────
   function drawTitle() {
+    if (tall) return phone.title(loadSave());
     S.draw(g, 'concert', ui.now);
     const tw = Math.max(200, width(C.gameTitle, BIG) + 24);
     dark(160 - tw / 2, 24, tw, 34);
@@ -194,6 +254,8 @@
   }
 
   function drawHome() {
+    if (!ui.bubble || ui.bubble.week !== state.week) ui.bubble = { text: homeLine(), week: state.week };
+    if (tall) return phone.home();
     S.draw(g, 'home', ui.now);
     dark(4, 4, 112, 17, dateText());
     if (state.comeback && state.comeback.week >= state.week) {
@@ -220,6 +282,7 @@
 
   // 생일 축하. 게임을 시작하는 날이기도 합니다
   function drawBirthday() {
+    if (tall) return phone.party('birthday');
     const d = R.dateLabel(state.week);
     const b = C.birthday;
     ui.hits = [];
@@ -244,6 +307,7 @@
 
   // 유저 생일에 키가 주는 선물
   function drawGift() {
+    if (tall) return phone.party('gift');
     const p = state.player;
     ui.hits = [];
     S.draw(g, 'home', ui.now);
@@ -301,6 +365,7 @@
   }
 
   function drawPlan() {
+    if (tall) return phone.plan();
     rect(0, 0, 320, 180, COL.base);
     button('back', 4, 4, 68, 17, '< 집으로', '', () => { ui.showPlan = false; });
     dark(76, 4, 112, 17, dateText());
@@ -403,13 +468,13 @@
 
   function drawWatch() {
     const sc = ui.scene;
-    if (!sc) { rect(0, 0, 320, 180, COL.base); return; }
+    if (!sc) { rect(0, 0, canvas.width, canvas.height, COL.base); return; }
     const res = sc.res;
     const kind = res ? res.kind : sc.next.kind;
     const id = res ? res.id : sc.next.id;
     const place = kind === 'sched' ? R.SCHED[id].place : 'bed';
     const title = kind === 'sick' ? '앓아눕기' : kind === 'burnout' ? '번아웃' : R.SCHED[id].name;
-    S.draw(g, place, ui.now);
+    if (!tall) S.draw(g, place, ui.now);
 
     let x = 160, y = 148, dir = 'front', flip = false;
     if (sc.stage === 'enter' && sc.t < ENTER_MS) {
@@ -427,6 +492,7 @@
     // 결과에 따라 몸짓이 달라집니다
     if (res && res.stars === 1) { dir = 'front'; flip = false; x = 160 + (sc.t < 700 ? Math.floor(sc.t / 70) % 2 * 4 - 2 : 0); y = 150; }
     if (res && res.stars === 3) y -= Math.round(Math.abs(Math.sin(sc.t / 140)) * 10);
+    if (tall) return phone.watch({ sc, res, place, title, x, y, dir, flip });
     S.character(g, x, y, dir, flip, 1);
 
     const d = R.dateLabel(state.week);
@@ -495,6 +561,7 @@
   }
 
   function drawStats(withDelta) {
+    if (tall) return phone.stats(withDelta);
     rect(0, 0, 320, 180, COL.base);
     dark(4, 4, 96, 18, withDelta ? '이번 주 결과' : '상태');
     D.abilities.forEach((a, i) => {
@@ -534,7 +601,7 @@
   }
 
   // 아직 안 한 컨셉 가운데 조건에 가장 가까운 두 개
-  function drawNear() {
+  function nearList() {
     const used = state.comebacks.map(c => c.id);
     const cb = D.comeback;
     const needs = c => {
@@ -544,6 +611,10 @@
     };
     const near = R.CONCEPTS.filter(c => !used.includes(c.id)).map(needs)
       .sort((a, b) => (a.main + a.sub + (a.over ? 10 : 0)) - (b.main + b.sub + (b.over ? 10 : 0))).slice(0, 2);
+    return near;
+  }
+  function drawNear() {
+    const near = nearList();
     paper(180, 28, 136, 122);
     textC('가까운 컨셉', 248, 32);
     rect(186, 46, 124, 1, COL.mute);
@@ -559,6 +630,7 @@
 
   // ───────── 컴백 ─────────
   function drawPick() {
+    if (tall) return phone.pickConcept();
     rect(0, 0, 320, 180, COL.base);
     dark(60, 6, 200, 22, '컴백할 수 있어요');
     const list = R.pickList(state);
@@ -590,6 +662,7 @@
   }
 
   function drawStage() {
+    if (tall) return phone.stage();
     const rec = state.comebacks[state.comebacks.length - 1];
     const c = R.ENDING[rec.id];
     S.draw(g, 'stage', ui.now);
@@ -611,6 +684,7 @@
 
   // ───────── 엔딩 ─────────
   function drawEnding(id, comebacks, fans, preview) {
+    if (tall) return phone.ending(id, comebacks, fans, preview);
     const t = R.endingTexts(id, comebacks, fans);
     rect(0, 0, 320, 180, t.color);
     for (let i = 0; i < 40; i++) rect((i * 83) % 320, (i * 47 + Math.floor(ui.now / 60)) % 96, 2, 2, 'rgba(255,255,255,.5)');
@@ -651,7 +725,7 @@
 
     if (ui.toast && ui.now < ui.toast.until) {
       const w = width(ui.toast.msg) + 16;
-      dark(160 - w / 2, 136, w, 18, ui.toast.msg, COL.on);
+      dark(canvas.width / 2 - w / 2, tall ? 160 : 136, w, 18, ui.toast.msg, COL.on);
     }
   }
 
@@ -680,23 +754,34 @@
     }
   }
 
+  // 손가락으로 쓰는 기기를 세로로 들면 세로 화면. ?phone=1 로도 볼 수 있습니다
+  const forced = /[?&]phone=1/.test(location.search);
   function fit() {
     const dpr = window.devicePixelRatio || 1;
     const view = window.visualViewport || { width: window.innerWidth, height: window.innerHeight };
-    const k = Math.max(1, Math.floor(Math.min(view.width * dpr / 320, view.height * dpr / 180)));
-    canvas.style.width = (320 * k / dpr) + 'px';
-    canvas.style.height = (180 * k / dpr) + 'px';
+    tall = forced || (window.matchMedia('(pointer:coarse)').matches && view.height > view.width);
+    const W = tall ? 180 : 320, H = tall ? 320 : 180;
+    if (canvas.width !== W) { canvas.width = W; canvas.height = H; }
+    let k = Math.min(view.width * dpr / W, view.height * dpr / H);
+    // 가로는 정수 배, 세로는 화면이 작아서 반 칸 단위까지 키웁니다
+    k = Math.max(1, tall ? Math.floor(k * 2) / 2 : Math.floor(k));
+    canvas.style.width = (W * k / dpr) + 'px';
+    canvas.style.height = (H * k / dpr) + 'px';
   }
 
   function init(el, opts) {
     canvas = el;
     g = canvas.getContext('2d');
+    phone = window.PhoneUI({
+      D, C, R, S, ui, COL, BIG, DAYS, rect, text, textC, wrap, width, dark, paper, hit, button, gauge, act,
+      g: () => g, state: () => state, toast, dateText, openPlan, previewLines, newsLines, nearList
+    });
     fit();
     window.addEventListener('resize', fit);
     if (window.visualViewport) window.visualViewport.addEventListener('resize', fit);
     canvas.addEventListener('pointerdown', e => {
       const r = canvas.getBoundingClientRect();
-      tapAt((e.clientX - r.left) * 320 / r.width, (e.clientY - r.top) * 180 / r.height);
+      tapAt((e.clientX - r.left) * canvas.width / r.width, (e.clientY - r.top) * canvas.height / r.height);
       e.preventDefault();
     });
     window.addEventListener('beforeunload', () => { if (ui.screen === 'game') save(); });
