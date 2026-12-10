@@ -725,7 +725,7 @@
 
     if (ui.toast && ui.now < ui.toast.until) {
       const w = width(ui.toast.msg) + 16;
-      dark(canvas.width / 2 - w / 2, tall ? 160 : 136, w, 18, ui.toast.msg, COL.on);
+      dark(canvas.width / 2 - w / 2, tall ? 156 : 136, w, 18, ui.toast.msg, COL.on);
     }
   }
 
@@ -760,7 +760,7 @@
     const dpr = window.devicePixelRatio || 1;
     const view = window.visualViewport || { width: window.innerWidth, height: window.innerHeight };
     tall = forced || (window.matchMedia('(pointer:coarse)').matches && view.height > view.width);
-    const W = tall ? 180 : 320, H = tall ? 320 : 180;
+    const W = tall ? 240 : 320, H = tall ? 420 : 180;
     if (canvas.width !== W) { canvas.width = W; canvas.height = H; }
     let k = Math.min(view.width * dpr / W, view.height * dpr / H);
     // 가로는 정수 배, 세로는 화면이 작아서 반 칸 단위까지 키웁니다
