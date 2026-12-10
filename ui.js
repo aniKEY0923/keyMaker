@@ -1,7 +1,7 @@
 // 화면. 320 x 180 좌표, 누르기 하나. 배치는 기획메모.html 의 목업(제안 56~65)을 따릅니다.
 (function () {
   const D = window.DATA, C = window.CHARACTER, R = window.Rules, S = window.Scenes;
-  const SAVE_KEY = 'mmkiwoogi-proto-save-v1';
+  const SAVE_KEY = 'mmkiwoogi-proto-save-v2';
   const FONT = '12px Galmuri11, "Malgun Gothic", sans-serif';
   const BIG = '24px Galmuri11, "Malgun Gothic", sans-serif';
 
@@ -42,7 +42,7 @@
   function loadSave() {
     try {
       const s = JSON.parse(localStorage.getItem(ui.saveKey));
-      return s && s.v === 1 ? s : null;
+      return s && s.v === 2 ? s : null;
     } catch (e) { return null; }
   }
 
@@ -114,13 +114,16 @@
     text(R.fmtFans(state.fans), 106, 162, COL.on);
   }
 
+  const DAYS = ['월', '화', '수', '목', '금', '토', '일'];
+  const dateText = () => { const d = R.dateLabel(state.week); return d.year + '년차 ' + d.mon + '월 ' + d.week + '주'; };
+
   function weekSlots(selected, fn) {
     for (let i = 0; i < D.rules.slots; i++) {
-      const x = 104 + i * 54;
+      const x = 6 + i * 44;
       const id = state.plan[i];
-      paper(x, 4, 52, 18, i === selected ? COL.on : COL.paper);
-      textC(id ? R.SCHED[id].short : (i + 1) + '주', x + 26, 7, id ? COL.ink : COL.mute);
-      if (fn) hit('week' + i, x, 4, 52, 18, () => fn(i));
+      paper(x, 24, 42, 17, i === selected ? COL.on : COL.paper);
+      textC(id ? R.SCHED[id].short : DAYS[i], x + 21, 26, id ? COL.ink : COL.mute);
+      if (fn) hit('week' + i, x, 24, 42, 17, () => fn(i));
     }
   }
 
@@ -140,6 +143,7 @@
       if (!saved) return toast('저장된 게임이 없어요');
       state = saved;
       enterGame();
+      askProfile();
     });
     button('dex', 110, 126, 100, 20, '도감 (준비 중)', 'lk', () => toast('도감은 2단계에서 열려요'));
     button('setting', 284, 154, 32, 20, '설정', 'lk', () => toast('설정은 다음 단계에서'));
@@ -160,6 +164,13 @@
     ui.confirmNew = false;
     enterGame();
     save();
+    askProfile();
+  }
+
+  // 시험 화면에는 profile.js 가 없어 건너뜁니다
+  function askProfile() {
+    if (!window.Profile || ui.noSave || state.player) return;
+    window.Profile.ask(p => { state.player = p; ui.bubble = null; save(); });
   }
 
   function enterGame() {
@@ -175,7 +186,7 @@
   const pick = a => a[Math.floor(Math.random() * a.length)];
   function homeLine() {
     const L = C.lines;
-    if (state.comeback && state.comeback.month === state.month) return pick(L.comeback);
+    if (state.comeback && state.comeback.week === state.week) return pick(L.comeback);
     if (state.stamina <= D.temp.careStamina) return pick(L.tired);
     if (state.mood <= D.temp.careMood) return pick(L.sad);
     if (state.restQueue.length) return state.restQueue[0] === 'sick' ? L.sick : L.burnout;
@@ -184,22 +195,72 @@
 
   function drawHome() {
     S.draw(g, 'home', ui.now);
-    const d = R.dateLabel(state.month);
-    dark(4, 4, 96, 18, d.year + '년차 ' + d.mon + '월');
+    dark(4, 4, 112, 17, dateText());
+    if (state.comeback && state.comeback.week >= state.week) {
+      const left = state.comeback.week - state.week;
+      dark(228, 4, 88, 17, left ? left + '주 뒤 컴백' : '컴백 주!', COL.on);
+    }
     weekSlots(-1, () => openPlan());
-    if (!ui.bubble || ui.bubble.month !== state.month) ui.bubble = { text: homeLine(), month: state.month };
+    if (!ui.bubble || ui.bubble.week !== state.week) ui.bubble = { text: homeLine(), week: state.week };
     const bob = Math.floor(ui.now / 600) % 2;
     S.character(g, 150, 146 - bob, 'front', false, 1);
     const b = bubble(150, 74, ui.bubble.text);
-    hit('bubble', b.x, b.y, b.w, b.h, () => { ui.bubble = { text: homeLine(), month: state.month }; });
+    hit('bubble', b.x, b.y, b.w, b.h, () => { ui.bubble = { text: homeLine(), week: state.week }; });
     hud();
     button('plan', 144, 156, 48, 20, '스케줄', 'go', openPlan);
     button('status', 196, 156, 36, 20, '상태', '', () => { ui.showStatus = true; });
     button('snack', 236, 156, 36, 20, '간식', 'lk', () => toast('간식은 2단계에서'));
     button('praise', 276, 156, 40, 20, '칭찬', state.praised ? 'lk' : '', () => {
       if (!R.praise(state)) return toast('칭찬은 달마다 한 번');
-      ui.bubble = { text: pick(C.lines.praised), month: state.month };
+      ui.bubble = { text: pick(C.lines.praised), week: state.week };
       toast('기분 +' + D.temp.praiseMood);
+      save();
+    });
+  }
+
+  // 생일 축하. 게임을 시작하는 날이기도 합니다
+  function drawBirthday() {
+    const d = R.dateLabel(state.week);
+    const b = C.birthday;
+    ui.hits = [];
+    S.draw(g, 'home', ui.now);
+    for (let i = 0; i < 40; i++) rect((i * 83) % 320, (i * 47 + Math.floor(ui.now / 40)) % 130, 3, 3, ['#ffd66b', '#ff9a5c', '#5fd0bd', '#d8508f'][i % 4]);
+    paper(60, 8, 200, 48);
+    textC(b.month + '월 ' + b.day + '일', 160, 13, COL.mute);
+    textC(C.name + '의 생일!', 160, 27, '#b8402a', BIG);
+    S.character(g, 110, 146 - Math.floor(ui.now / 300) % 2 * 3, 'front', false, 1);
+    // 케이크
+    rect(176, 128, 56, 18, '#fffdf5'); rect(176, 128, 56, 5, '#d8508f'); rect(184, 116, 40, 12, '#ffd9a0'); rect(184, 116, 40, 3, '#d8508f');
+    rect(203, 105, 2, 11, '#5fd0bd'); rect(202, 100 + Math.floor(ui.now / 200) % 2, 4, 5, '#ff9a5c');
+    rect(170, 146, 68, 3, COL.ink);
+    dark(90, 60, 140, 16, state.week === 1 ? '오늘부터 함께해요.' : d.year + '년차 생일이에요.');
+    button('birthday', 116, 154, 88, 20, '생일 축하해!', 'go', () => {
+      const fans = R.celebrate(state);
+      ui.bubble = { text: pick(C.lines.birthday), week: state.week };
+      toast(fans ? '기분이 좋아졌어요. 팬 +' + R.fmtFans(fans) : '기분이 좋아졌어요');
+      save();
+    });
+  }
+
+  // 유저 생일에 키가 주는 선물
+  function drawGift() {
+    const p = state.player;
+    ui.hits = [];
+    S.draw(g, 'home', ui.now);
+    for (let i = 0; i < 28; i++) rect((i * 83) % 320, (i * 47 + Math.floor(ui.now / 50)) % 130, 3, 3, ['#ff9ac0', '#ffd66b'][i % 2]);
+    paper(50, 8, 220, 48);
+    textC(p.month + '월 ' + p.day + '일', 160, 13, COL.mute);
+    textC(p.name + ', 생일 축하해!', 160, 31, '#b8402a');
+    S.character(g, 118, 146 - Math.floor(ui.now / 300) % 2 * 3, 'front', false, 1);
+    // 선물 상자
+    const y = 120 - Math.floor(ui.now / 400) % 2 * 2;
+    rect(172, y + 8, 40, 24, '#d8508f'); rect(169, y + 2, 46, 8, '#e8709f');
+    rect(189, y + 2, 6, 30, '#ffd66b'); rect(182, y - 4, 8, 6, '#ffd66b'); rect(194, y - 4, 8, 6, '#ffd66b');
+    dark(80, 60, 160, 16, '키가 몰래 준비했어요.');
+    button('gift', 120, 154, 80, 20, '선물 받기', 'go', () => {
+      const item = R.takeGift(state);
+      ui.bubble = { text: item + ', 마음에 들어?', week: state.week };
+      toast(item + '을(를) 받았어요');
       save();
     });
   }
@@ -228,72 +289,52 @@
   }
 
   function previewLines(id) {
-    if (!id) return ['스케줄을 누르면 고른 주에 들어가요.'];
+    if (!id) return ['스케줄을 누르면 고른 날에 들어가요.', '남은 날은 채우기로 한 번에 넣어요.'];
     const s = R.SCHED[id];
     const name = (s.broadcast ? '방송 출연: ' : '') + s.name;
-    const gains = Object.keys(s.points).map(k => R.abName(k) + '+' + (Math.round(s.points[k] * D.rules.gainRate * 10) / 10));
+    const gains = Object.keys(s.points).map(k => R.abName(k) + '+' + (Math.round(s.points[k] * D.rules.gainRate * 100) / 100));
     const sign = v => (v > 0 ? '+' : '') + v;
     return [
-      name,
-      gains.length ? gains.join('  ') : '능력은 오르지 않아요',
-      '체력 ' + sign(s.stamina) + ', 기분 ' + sign(s.mood) + (s.fans ? ', 팬 증가' : '')
+      name + '   체력 ' + sign(s.stamina) + ', 기분 ' + sign(s.mood) + (s.fans ? ', 팬 증가' : ''),
+      gains.length ? gains.join('  ') : '능력은 오르지 않아요'
     ];
   }
 
   function drawPlan() {
     rect(0, 0, 320, 180, COL.base);
-    dark(4, 4, 96, 18, R.dateLabel(state.month).mon + '월 스케줄');
-    weekSlots(ui.sel, i => { ui.sel = i; ui.preview = state.plan[i]; ui.note = ''; ui.broadcast = false; });
+    button('back', 4, 4, 68, 17, '< 집으로', '', () => { ui.showPlan = false; });
+    dark(76, 4, 112, 17, dateText());
+    weekSlots(ui.sel, i => { ui.sel = i; ui.preview = state.plan[i]; ui.note = ''; });
 
-    D.tabs.forEach((t, i) => button('tab_' + t.id, 4, 28 + i * 24, 60, 20, t.name, ui.tab === t.id ? 'on' : '', () => {
-      ui.tab = t.id; ui.broadcast = false;
-    }));
-    button('back', 4, 108, 60, 20, '집으로', '', () => { ui.showPlan = false; });
-
-    const daily = ui.tab === 'daily';
-    let items = D.schedules.filter(s => s.tab === ui.tab && !s.broadcast).map(s => ({ s }));
-    if (ui.tab === 'act') items.unshift({ group: true });
-    items.forEach((it, i) => {
-      const x = i % 2 ? 196 : 72;
-      const y = daily ? 28 + Math.floor(i / 2) * 21 : 28 + Math.floor(i / 2) * 30;
-      const h = daily ? 18 : 26;
-      if (it.group) {
-        button('broadcast', x, y, 120, h, '방송 출연', ui.broadcast ? 'on' : '', () => { ui.broadcast = !ui.broadcast; });
-        return;
-      }
-      const s = it.s;
-      const open = R.isUnlocked(state, s.id);
-      const label = (s.button || s.name) + (open ? '' : ' (잠김)');
-      button('s_' + s.id, x, y, 120, h, label, !open ? 'lk' : ui.preview === s.id ? 'on' : '', () => chooseSchedule(s.id));
+    // 갈래마다 한 줄. 어느 스케줄이든 한 번 누르면 들어갑니다
+    D.tabs.forEach((t, row) => {
+      const y = 46 + row * 24;
+      text(t.name, 4, y + 5, COL.paper);
+      D.schedules.filter(s => s.tab === t.id).forEach((s, i) => {
+        const open = R.isUnlocked(state, s.id);
+        button('s_' + s.id, 30 + i * 41, y, 39, 20, s.short, !open ? 'lk' : ui.preview === s.id ? 'on' : '', () => chooseSchedule(s.id));
+      });
     });
 
-    const py = daily ? 112 : 92;
-    const ph = 42;
-    paper(72, py, 244, ph);
+    paper(4, 120, 312, 31);
     let lines = previewLines(ui.preview);
     if (ui.note) lines = [lines[0], ui.note];
-    lines.forEach((t, i) => text(t, 77, py + 3 + i * 13, ui.note && i === 1 ? '#b8402a' : COL.ink));
-
-    if (ui.broadcast && ui.tab === 'act') {
-      hit('shade', 72, 28, 244, 112, () => { ui.broadcast = false; });
-      rect(70, 54, 248, 82, COL.base); frame(70, 54, 248, 82, COL.on);
-      text('어느 방송에 나갈까요?', 78, 59, COL.paper);
-      D.schedules.filter(s => s.broadcast).forEach((s, i) => {
-        button('s_' + s.id, 76 + i * 80, 76, 74, 20, s.name, '', () => chooseSchedule(s.id));
-        // 가장 많이 오르는 능력
-        const top = Object.keys(s.points).sort((a, b) => s.points[b] - s.points[a])[0];
-        textC(R.abName(top) + ' ↑', 113 + i * 80, 100, COL.paper);
-      });
-    }
-
+    lines.forEach((t, i) => text(t, 9, 122 + i * 13, ui.note && i === 1 ? '#b8402a' : COL.ink));
     hud();
     const hasLast = !!state.lastPlan;
-    button('last', 144, 156, 92, 20, '지난 달 그대로', hasLast ? '' : 'lk', () => {
-      if (!R.fillLast(state)) return toast('지난 달이 아직 없어요');
+    button('last', 142, 156, 52, 20, '지난 주', hasLast ? '' : 'lk', () => {
+      if (!R.fillLast(state)) return toast('지난 주가 아직 없어요');
       ui.sel = 0; ui.preview = state.plan[0]; save();
     });
-    button('start', 244, 156, 72, 20, '한 달 시작', R.canStart(state) ? 'go' : 'lk', () => {
-      if (!R.startMonth(state)) return toast('네 주를 모두 채워 주세요');
+    // 빈 날을 마지막에 고른 스케줄로 채웁니다
+    const fillId = ui.preview && R.isUnlocked(state, ui.preview) ? ui.preview : null;
+    button('fill', 198, 156, 52, 20, '채우기', fillId ? '' : 'lk', () => {
+      if (!fillId) return toast('먼저 스케줄을 하나 골라 주세요');
+      state.plan = state.plan.map(v => v || fillId);
+      save();
+    });
+    button('start', 254, 156, 62, 20, '주 시작', R.canStart(state) ? 'go' : 'lk', () => {
+      if (!R.startMonth(state)) return toast('7일을 모두 채워 주세요');
       ui.showPlan = false;
       ui.scene = null;
       save();
@@ -301,7 +342,7 @@
   }
 
   // ───────── 한 달 구경 ─────────
-  const ENTER_MS = 800, CARE_MS = 3200, ACT_MS = 2300;
+  const ENTER_MS = 350, CARE_MS = 3200, ACT_MS = 1500;
 
   function newScene() {
     const next = R.peekSlot(state);
@@ -319,7 +360,9 @@
     else if (res.rested) sc.line = C.lines.rest;
     else if (res.events.includes('burnout')) sc.line = C.lines.burnout;
     else if (res.events.includes('sick')) sc.line = '눈앞이 핑 돌아...';
-    else if (res.stars) sc.line = D.actLines[res.id][res.stars - 1];
+    else if (res.stars && D.actLines[res.id]) sc.line = D.actLines[res.id][res.stars - 1];
+    else if (res.stars === 1) sc.line = pick(D.workFail);
+    else if (res.stars === 3) sc.line = pick(D.workGreat);
     else sc.line = pick(R.SCHED[res.id].lines);
     save();
   }
@@ -381,11 +424,14 @@
       } else y = 148 - (beat % 3 === 0 ? 2 : 0);
     }
     if (place === 'bath') x += 20;
+    // 결과에 따라 몸짓이 달라집니다
+    if (res && res.stars === 1) { dir = 'front'; flip = false; x = 160 + (sc.t < 700 ? Math.floor(sc.t / 70) % 2 * 4 - 2 : 0); y = 150; }
+    if (res && res.stars === 3) y -= Math.round(Math.abs(Math.sin(sc.t / 140)) * 10);
     S.character(g, x, y, dir, flip, 1);
 
-    const d = R.dateLabel(state.month);
-    const week = sc.index + 1;
-    dark(4, 4, Math.max(128, width(d.mon + '월 ' + week + '주 ' + title) + 16), 18, d.mon + '월 ' + week + '주 ' + title);
+    const d = R.dateLabel(state.week);
+    const head = d.mon + '월 ' + d.week + '주 ' + DAYS[sc.index % 7] + ' ' + title;
+    dark(4, 4, Math.max(128, width(head) + 16), 18, head);
 
     hit('screen', 0, 0, 320, 180, () => {
       if (sc.stage === 'enter') resolveScene(false); else advanceScene();
@@ -400,8 +446,18 @@
     if (sc.stage === 'act') {
       bubble(160, 62, sc.line);
       if (res.stars) {
-        dark(110, 28, 100, 18);
-        for (let i = 0; i < 3; i++) textC('★', 135 + i * 25, 31, i < res.stars ? COL.on : COL.edge);
+        if (res.stars === 3) {
+          const shine = ['#ffd66b', '#fffdf5', '#ff9a5c'];
+          for (let i = 0; i < 36; i++) rect((i * 89) % 320, (i * 53 + Math.floor(sc.t / 18)) % 150 + 20, i % 3 ? 2 : 4, i % 3 ? 2 : 4, shine[i % 3]);
+        } else if (res.stars === 1) {
+          rect(0, 0, 320, 180, 'rgba(30,50,120,.32)');
+          for (let i = 0; i < 3; i++) rect(172 + i * 6, 104 + (Math.floor(sc.t / 60) + i * 5) % 14, 2, 4, '#9fd0ff');
+        }
+        const label = ['실패...', '성공', '대성공!'][res.stars - 1];
+        const bg = ['#44508c', '#fffdf5', '#ffd66b'][res.stars - 1];
+        const drop = Math.max(0, 8 - Math.floor(sc.t / 20));
+        paper(100, 28 - drop, 120, 30, bg);
+        textC(label, 160, 31 - drop, res.stars === 1 ? COL.paper : COL.ink, BIG);
       } else if (res.low) {
         dark(80, 28, 160, 18, '지쳐서 절반만 늘었어요', COL.go);
       }
@@ -424,9 +480,13 @@
     const out = [];
     const gained = state.fans - state.run.fans;
     out.push({ t: '팬 +' + R.fmtFans(gained) });
+    const great = state.run.log.filter(r => r.stars === 3).length;
+    const fail = state.run.log.filter(r => r.stars === 1).length;
+    if (great) out.push({ t: '대성공 ' + great + '번', c: '#1f7a6a' });
+    if (fail) out.push({ t: '실패 ' + fail + '번', c: '#44508c' });
     for (const n of state.run.news) {
-      if (n.type === 'comebackNow') out.push({ t: '이번 달은 컴백!', c: '#b8402a' });
-      if (n.type === 'comebackNext') out.push({ t: '다음 달 끝에 컴백해요!', c: '#b8402a' });
+      if (n.type === 'comebackNow') out.push({ t: '이번 주는 컴백!', c: '#b8402a' });
+      if (n.type === 'comebackNext') out.push({ t: D.comeback.lead + '주 뒤에 컴백해요!', c: '#b8402a' });
       if (n.type === 'unlock') out.push({ t: R.SCHED[n.id].short + ' 스케줄이 열렸어요', c: '#1f7a6a' });
       if (n.type === 'sick') out.push({ t: '앓아누웠어요' });
       if (n.type === 'burnout') out.push({ t: '번아웃이 왔어요 (' + state.burnouts + '번째)' });
@@ -436,13 +496,13 @@
 
   function drawStats(withDelta) {
     rect(0, 0, 320, 180, COL.base);
-    dark(4, 4, 96, 18, withDelta ? R.dateLabel(state.month).mon + '월 결과' : '상태');
+    dark(4, 4, 96, 18, withDelta ? '이번 주 결과' : '상태');
     D.abilities.forEach((a, i) => {
       const y = 28 + i * 21;
       const v = state.stats[a.id];
       text(a.name, 6, y, COL.paper);
-      gauge(58, y + 3, 86, v, a.color);
-      text(String(Math.floor(v)), 149, y, COL.paper);
+      gauge(58, y + 3, withDelta ? 86 : 90, v, a.color);
+      text(String(Math.floor(v)), withDelta ? 149 : 152, y, COL.paper);
       if (withDelta) {
         const diff = Math.round((v - state.run.stats[a.id]) * 10) / 10;
         if (diff > 0) text('+' + diff, 172, y, COL.on);
@@ -450,7 +510,7 @@
     });
     if (withDelta) {
       paper(204, 28, 112, 122);
-      textC('이달의 소식', 260, 33);
+      textC('이번 주 소식', 260, 33);
       rect(210, 47, 100, 1, COL.mute);
       let y = 52;
       for (const n of newsLines()) {
@@ -458,15 +518,43 @@
         y += 4;
       }
     }
+    if (!withDelta) {
+      drawNear();
+      dark(104, 4, 92, 18, '친밀도 ' + R.affinityOf(state), '#ff9ac0');
+    }
     hud();
     if (withDelta) {
-      const cb = state.comeback && state.comeback.month === state.month;
-      button('next', 244, 156, 72, 20, cb ? '컴백 무대로' : state.month >= D.rules.months ? '5년의 끝' : '다음 달', 'go', () => {
+      const cb = state.comeback && state.comeback.week === state.week;
+      button('next', 244, 156, 72, 20, cb ? '컴백 무대로' : state.week >= D.rules.weeks ? '5년의 끝' : '다음 주', 'go', () => {
         R.afterResult(state);
         ui.pickIdx = ui.pickPage = 0;
         save();
       });
     } else button('close', 244, 156, 72, 20, '닫기', 'go', () => { ui.showStatus = false; });
+  }
+
+  // 아직 안 한 컨셉 가운데 조건에 가장 가까운 두 개
+  function drawNear() {
+    const used = state.comebacks.map(c => c.id);
+    const cb = D.comeback;
+    const needs = c => {
+      const main = Math.max(0, Math.ceil(cb.mainMin - state.stats[c.main]));
+      const wantSub = cb.subMin - state.stats[c.sub];
+      return { c, main, sub: Math.max(0, Math.ceil(wantSub)), over: state.stats[c.sub] > Math.max(state.stats[c.main], cb.mainMin) };
+    };
+    const near = R.CONCEPTS.filter(c => !used.includes(c.id)).map(needs)
+      .sort((a, b) => (a.main + a.sub + (a.over ? 10 : 0)) - (b.main + b.sub + (b.over ? 10 : 0))).slice(0, 2);
+    paper(180, 28, 136, 122);
+    textC('가까운 컨셉', 248, 32);
+    rect(186, 46, 124, 1, COL.mute);
+    near.forEach((n, i) => {
+      let y = 50 + i * 50;
+      text(n.c.name, 186, y, '#b8402a'); y += 14;
+      if (n.main) { text(R.abName(n.c.main) + ' ' + n.main + ' 더', 190, y); y += 13; }
+      if (n.sub) { text(R.abName(n.c.sub) + ' ' + n.sub + ' 더', 190, y); y += 13; }
+      if (n.over) text(R.abName(n.c.main) + '를 더 높게', 190, y);
+      else if (!n.main && !n.sub) text('조건 달성!', 190, y, '#1f7a6a');
+    });
   }
 
   // ───────── 컴백 ─────────
@@ -514,7 +602,7 @@
     textC('무대 점수 ' + rec.score + '점', 202, 80, COL.mute);
     textC('팬 +' + R.fmtFans(rec.fans), 202, 96);
     textC('"' + rec.comment + '"', 202, 118);
-    button('stageNext', 244, 156, 72, 20, state.month >= D.rules.months ? '5년의 끝' : '다음 달', 'go', () => {
+    button('stageNext', 244, 156, 72, 20, state.week >= D.rules.weeks ? '5년의 끝' : '다음 주', 'go', () => {
       R.nextMonth(state);
       save();
     });
@@ -552,7 +640,9 @@
       const p = ui.endingPreview;
       drawEnding(p.id, p.comebacks, p.fans, true);
     } else if (state.phase === 'home') {
-      if (ui.showPlan) drawPlan(); else if (ui.showStatus) drawStats(false); else drawHome();
+      if (R.isBirthday(state)) drawBirthday();
+      else if (R.giftReady(state) && !ui.showPlan && !ui.showStatus) drawGift();
+      else if (ui.showPlan) drawPlan(); else if (ui.showStatus) drawStats(false); else drawHome();
     } else if (state.phase === 'watch') drawWatch();
     else if (state.phase === 'result') drawStats(true);
     else if (state.phase === 'pick') drawPick();
@@ -592,7 +682,8 @@
 
   function fit() {
     const dpr = window.devicePixelRatio || 1;
-    const k = Math.max(1, Math.floor(Math.min(window.innerWidth * dpr / 320, window.innerHeight * dpr / 180)));
+    const view = window.visualViewport || { width: window.innerWidth, height: window.innerHeight };
+    const k = Math.max(1, Math.floor(Math.min(view.width * dpr / 320, view.height * dpr / 180)));
     canvas.style.width = (320 * k / dpr) + 'px';
     canvas.style.height = (180 * k / dpr) + 'px';
   }
@@ -602,6 +693,7 @@
     g = canvas.getContext('2d');
     fit();
     window.addEventListener('resize', fit);
+    if (window.visualViewport) window.visualViewport.addEventListener('resize', fit);
     canvas.addEventListener('pointerdown', e => {
       const r = canvas.getBoundingClientRect();
       tapAt((e.clientX - r.left) * 320 / r.width, (e.clientY - r.top) * 180 / r.height);

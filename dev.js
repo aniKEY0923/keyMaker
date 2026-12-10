@@ -40,7 +40,7 @@
   function jump(n) {
     const s = UI.state;
     for (let i = 0; i < n && s.phase !== 'ending'; i++) R.nextMonth(s);
-    if (s.comeback && s.comeback.month < s.month) s.comeback = null;
+    if (s.comeback && s.comeback.week < s.week) s.comeback = null;
     reset(); UI.save(); render();
   }
 
@@ -64,6 +64,19 @@
     reset(); UI.save(); render();
   }
 
+  // 조건을 건너뛰고 컴백 고르기 화면을 바로 엽니다
+  function forceComeback() {
+    const s = UI.state;
+    if (s.phase !== 'home') return alert('집 화면에서 눌러 주세요');
+    const used = s.comebacks.map(c => c.id);
+    const list = R.CONCEPTS.filter(c => !used.includes(c.id))
+      .sort((a, b) => R.stageScore(s, b.id) - R.stageScore(s, a.id)).slice(0, 4).map(c => c.id);
+    if (!list.length) return alert('남은 컨셉이 없어요');
+    s.comeback = { week: s.week, list };
+    s.phase = 'pick';
+    reset(); UI.save(); toggle();
+  }
+
   function render() {
     box.textContent = '';
     const s = UI.state;
@@ -71,16 +84,19 @@
       el('button', { textContent: '타이틀로', onclick: () => { UI.ui.screen = 'title'; render(); } }));
 
     if (s && UI.ui.screen === 'game') {
-      const d = R.dateLabel(s.month);
+      const d = R.dateLabel(s.week);
       const judge = R.ENDING[R.judge(s)].name;
       box.append(el('div', { className: 'info', textContent:
-        `${s.month}번째 달 (${d.year}년차 ${d.mon}월), 상태 ${s.phase}\n컴백 ${s.comebacks.length}번, 번아웃 ${s.burnouts}, 앓음 ${s.sickCount}\n플레이 ${(s.playMs / 60000).toFixed(1)}분\n지금 끝나면: ${judge}` }));
+        `${s.week}번째 주 (${d.year}년차 ${d.mon}월 ${d.week}주), 상태 ${s.phase}\n컴백 ${s.comebacks.length}번, 번아웃 ${s.burnouts}, 앓음 ${s.sickCount}\n플레이 ${(s.playMs / 60000).toFixed(1)}분\n지금 끝나면: ${judge}` }));
 
-      box.append(el('h4', { textContent: '달 건너뛰기' }),
-        ...[1, 6, 12].map(n => el('button', { textContent: `자동 ${n}달`, onclick: () => auto(n) })),
-        el('button', { textContent: '자동 끝까지', onclick: () => auto(99) }),
+      box.append(el('h4', { textContent: '컴백' }),
+        el('button', { textContent: '지금 컴백해 보기', onclick: forceComeback }));
+
+      box.append(el('h4', { textContent: '주 건너뛰기' }),
+        ...[1, 4, 52].map(n => el('button', { textContent: `자동 ${n}주`, onclick: () => auto(n) })),
+        el('button', { textContent: '자동 끝까지', onclick: () => auto(999) }),
         el('br'),
-        ...[1, 12].map(n => el('button', { textContent: `날짜만 +${n}`, onclick: () => jump(n) })));
+        ...[1, 52].map(n => el('button', { textContent: `날짜만 +${n}`, onclick: () => jump(n) })));
 
       box.append(el('h4', { textContent: '능력치 바꾸기' }));
       const field = (name, get, set) => {
@@ -91,6 +107,7 @@
       D.abilities.forEach(a => field(a.name, () => s.stats[a.id], v => { s.stats[a.id] = Math.max(0, Math.min(100, v)); }));
       field('체력', () => s.stamina, v => { s.stamina = Math.max(0, Math.min(100, v)); });
       field('기분', () => s.mood, v => { s.mood = Math.max(0, Math.min(100, v)); });
+      field('친밀도', () => R.affinityOf(s), v => { s.affinity = Math.max(0, Math.min(100, v)); });
       field('팬', () => s.fans, v => { s.fans = Math.max(0, v); });
       field('번아웃 횟수', () => s.burnouts, v => { s.burnouts = Math.max(0, v); });
     } else {
@@ -118,31 +135,41 @@
     UI.ui.noSave = true;
     UI.ui.toast = null;
     if (name === 'title') return;
+    if (name === 'profile') return window.Profile.ask(() => {});
     const s = R.newState();
     UI.state = s;
     UI.enterGame();
     Object.assign(s.stats, { perf: 56, myst: 41, soc: 36, cute: 33, scary: 18, humor: 22 });
-    s.fans = 320000; s.month = 29; s.stamina = 60; s.mood = 80;
-    s.lastPlan = ['photo', 'variety', 'vocal', 'bath'];
+    s.fans = 320000; s.week = 29; s.stamina = 60; s.mood = 80;
+    s.lastPlan = ['photo', 'variety', 'vocal', 'bath', 'dance', 'music', 'sleep'];
     if (name === 'home') s.plan = s.lastPlan.slice();
     if (['plan', 'broadcast', 'daily'].includes(name)) {
-      s.plan = ['photo', 'variety', null, null];
+      s.plan = ['photo', 'variety', 'vocal', null, null, null, null];
       UI.openPlan();
       UI.ui.tab = name === 'daily' ? 'daily' : 'act';
       UI.ui.preview = name === 'daily' ? 'garden' : 'concert';
       UI.ui.broadcast = name === 'broadcast';
     }
     if (name === 'status') UI.ui.showStatus = true;
+    if (name === 'birthday') { s.week = 105; }
+    if (name === 'gift') { s.player = { name: '친구', month: 4, day: 8 }; s.affinity = 50; }
+    if (name === 'great' || name === 'fail') {
+      s.plan = ['dance', 'variety', 'vocal', 'bath', 'dance', 'radio', 'sleep'];
+      R.startMonth(s);
+      R.setRng(() => name === 'great' ? 0.01 : 0.99);
+      const res = R.playSlot(s, false);
+      UI.ui.scene = { index: 0, t: 900, stage: 'act', next: { kind: 'sched', id: 'dance' }, res, line: (name === 'great' ? D.workGreat : D.workFail)[0] };
+    }
     if (['watch', 'care', 'result', 'pick', 'stage'].includes(name)) {
-      s.plan = ['music', 'variety', 'vocal', 'bath'];
+      s.plan = ['music', 'variety', 'vocal', 'bath', 'dance', 'radio', 'sleep'];
       if (name === 'care') s.stamina = 20;
       R.startMonth(s);
     }
     if (['result', 'pick', 'stage'].includes(name)) {
-      while (s.slot < 4) R.playSlot(s, false);
+      while (s.slot < D.rules.slots) R.playSlot(s, false);
       R.finishMonth(s);
     }
-    if (['pick', 'stage'].includes(name)) { s.month = s.comeback.month; R.afterResult(s); }
+    if (['pick', 'stage'].includes(name)) { s.week = s.comeback.week; R.afterResult(s); }
     if (name === 'stage') R.doComeback(s, R.pickList(s)[0]);
     if (name === 'ending') { s.comebacks = [{ id: 'badlove' }, { id: 'gasoline' }, { id: 'unreal' }]; s.fans = 1200000; s.phase = 'ending'; s.ending = 'badlove'; s.playMs = 31 * 60000; }
   };

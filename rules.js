@@ -9,7 +9,7 @@
   const CONCEPTS = D.endings.filter(e => !e.special);
 
   const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
-  const round1 = v => Math.round(v * 10) / 10;
+  const round2 = v => Math.round(v * 100) / 100;
   const abName = id => D.abilities.find(a => a.id === id).name;
   const emptyPlan = () => new Array(R.slots).fill(null);
 
@@ -19,9 +19,12 @@
     const stats = {}, raised = {};
     AB.forEach(a => { stats[a] = C.start[a] || 0; raised[a] = 0; });
     return {
-      v: 1,
-      month: 1,
+      v: 2,
+      week: 1,
       stats,
+      affinity: T.affinity.start,
+      player: null,        // { name, month, day }
+      gifts: [],           // { month, item }
       raised,              // 능력을 올린 스케줄 횟수 (엔딩 동점 처리)
       stamina: R.startStamina,
       mood: R.startMood,
@@ -65,18 +68,67 @@
     return (Math.floor(man * 10) / 10) + '만';
   }
 
-  function dateLabel(month) {
-    const m = Math.min(month, R.months);
-    return { year: Math.floor((m - 1) / 12) + 1, mon: (m - 1) % 12 + 1 };
+  // 1주차는 키의 생일에 시작합니다. 해는 계산용이라 화면에 보이지 않습니다
+  const DAY = 86400000;
+  const BASE = Date.UTC(2001, C.birthday.month - 1, C.birthday.day);
+  function dateLabel(week) {
+    const w = Math.min(week, R.weeks);
+    const d = new Date(BASE + (w - 1) * 7 * DAY);
+    return { year: Math.floor((w - 1) / 52) + 1, mon: d.getUTCMonth() + 1, week: Math.floor((d.getUTCDate() - 1) / 7) + 1 };
+  }
+  // 그 주 7일 안에 월, 일이 들어 있는지. 2월 29일은 없는 해에 28일로 칩니다
+  function weekHas(week, month, day) {
+    for (let i = 0; i < 7; i++) {
+      const d = new Date(BASE + ((week - 1) * 7 + i) * DAY);
+      if (d.getUTCMonth() + 1 !== month) continue;
+      const last = new Date(Date.UTC(d.getUTCFullYear(), month, 0)).getUTCDate();
+      if (d.getUTCDate() === Math.min(day, last)) return true;
+    }
+    return false;
   }
 
   const canStart = state => state.plan.every(Boolean);
+
+  const affinityOf = state => state.affinity == null ? T.affinity.start : state.affinity;
+  const bond = (state, v) => { state.affinity = clamp(affinityOf(state) + v, 0, 100); };
+
+  // 유저 생일이 있는 달, 친밀도와 컨디션이 좋으면 선물. 그 달에 한 번
+  function giftReady(state) {
+    const p = state.player, G = T.gift;
+    if (!p || !weekHas(state.week, p.month, p.day)) return false;
+    if ((state.gifts || []).some(x => x.week === state.week)) return false;
+    return affinityOf(state) >= G.affinity && state.mood >= G.mood && state.stamina >= G.stamina;
+  }
+
+  function takeGift(state) {
+    if (!giftReady(state)) return null;
+    const list = C.lines.gifts;
+    const item = list[(state.gifts || []).length % list.length];
+    state.gifts = (state.gifts || []).concat({ week: state.week, item });
+    state.mood = clamp(state.mood + T.gift.moodUp, 0, 100);
+    bond(state, T.affinity.gift);
+    return item;
+  }
 
   function praise(state) {
     if (state.praised) return false;
     state.praised = true;
     state.mood = clamp(state.mood + T.praiseMood, 0, 100);
+    bond(state, T.affinity.praise);
     return true;
+  }
+
+  // 생일이 있는 달에 아직 축하하지 않았는지
+  const isBirthday = state => weekHas(state.week, C.birthday.month, C.birthday.day) && state.birthday !== state.week;
+
+  function celebrate(state) {
+    if (!isBirthday(state)) return 0;
+    state.birthday = state.week;
+    state.mood = clamp(state.mood + T.birthdayMood, 0, 100);
+    const fans = state.week > 1 ? T.birthdayFans : 0;
+    state.fans += fans;
+    bond(state, T.affinity.birthday);
+    return fans;
   }
 
   function startMonth(state) {
@@ -127,23 +179,25 @@
       state.mood = R.burnoutRecover.mood;
     } else {
       let id = next.id;
-      if (rest && id !== 'sleep') { id = 'sleep'; res.rested = true; }
+      if (rest && id !== 'sleep') { id = 'sleep'; res.rested = true; bond(state, T.affinity.rest); }
       const s = SCHED[id];
       res.id = id;
       const factor = state.stamina <= T.lowStamina ? T.lowStaminaFactor : 1;
       res.low = factor < 1 && Object.keys(s.points).length > 0;
-      if (s.act) res.stars = rollStars(state, s);
+      // 작업과 활동은 성공 여부가 있습니다. 작업은 오르는 양, 활동은 팬이 달라집니다
+      if (s.act || s.tab === 'work') res.stars = rollStars(state, s);
+      const quality = s.tab === 'work' ? T.starGain[res.stars - 1] : 1;
       for (const k in s.points) {
         const before = state.stats[k];
-        state.stats[k] = round1(Math.min(R.abilityMax, before + s.points[k] * R.gainRate * factor));
-        res.gains[k] = round1(state.stats[k] - before);
+        state.stats[k] = round2(Math.min(R.abilityMax, before + s.points[k] * R.gainRate * factor * quality));
+        res.gains[k] = round2(state.stats[k] - before);
         state.raised[k]++;
       }
       if (s.fans) {
-        res.fans = Math.round(s.fans * T.starFans[res.stars - 1] * factor / 100) * 100;
+        res.fans = Math.round(s.fans * R.fanScale * T.starFans[res.stars - 1] * factor / 100) * 100;
         state.fans += res.fans;
       }
-      const dMood = s.mood + (res.stars === 1 ? T.star1Mood : 0);
+      const dMood = s.mood + (res.stars === 1 ? T.star1Mood : res.stars === 3 ? T.star3Mood : 0);
       state.stamina = clamp(state.stamina + s.stamina, 0, 100);
       state.mood = clamp(state.mood + dMood, 0, 100);
 
@@ -152,10 +206,12 @@
         state.burnouts++;
         for (let i = 0; i < R.burnoutSlots; i++) state.restQueue.push('burnout');
         res.events.push('burnout');
+        bond(state, T.affinity.collapse);
       } else if (state.stamina <= 0) {
         state.sickCount++;
-        state.restQueue.push('sick');
+        for (let i = 0; i < R.sickSlots; i++) state.restQueue.push('sick');
         res.events.push('sick');
+        bond(state, T.affinity.collapse);
       }
     }
     state.run.log.push(res);
@@ -180,13 +236,13 @@
     if (state.run.log.some(r => r.events.includes('burnout'))) news.push({ type: 'burnout' });
     if (state.run.log.some(r => r.events.includes('sick'))) news.push({ type: 'sick' });
 
-    if (state.comeback && state.comeback.month === state.month) {
+    if (state.comeback && state.comeback.week === state.week) {
       news.push({ type: 'comebackNow' });
-    } else if (!state.comeback && state.month < R.months &&
-      (state.lastComeback == null || state.month + 1 - state.lastComeback >= D.comeback.gap)) {
+    } else if (!state.comeback && state.week + D.comeback.lead <= R.weeks &&
+      (state.lastComeback == null || state.week + D.comeback.lead - state.lastComeback >= D.comeback.gap)) {
       const list = eligibleConcepts(state);
       if (list.length) {
-        state.comeback = { month: state.month + 1, list };
+        state.comeback = { week: state.week + D.comeback.lead, list };
         news.push({ type: 'comebackNext' });
       }
     }
@@ -215,7 +271,7 @@
   }
 
   function afterResult(state) {
-    if (state.comeback && state.comeback.month === state.month) state.phase = 'pick';
+    if (state.comeback && state.comeback.week === state.week) state.phase = 'pick';
     else nextMonth(state);
   }
 
@@ -224,10 +280,10 @@
     const rank = rankOf(score);
     const fans = D.comeback.rankFans[rank - 1];
     const group = D.comeback.comments[rank <= 3 ? 0 : rank <= 7 ? 1 : 2];
-    const rec = { month: state.month, id, rank, score: Math.round(score), fans, comment: group[Math.floor(rng() * group.length)] };
+    const rec = { week: state.week, id, rank, score: Math.round(score), fans, comment: group[Math.floor(rng() * group.length)] };
     state.fans += fans;
     state.comebacks.push(rec);
-    state.lastComeback = state.month;
+    state.lastComeback = state.week;
     state.comeback = null;
     state.phase = 'stage';
     return rec;
@@ -239,12 +295,12 @@
     state.praised = false;
     state.run = null;
     state.slot = 0;
-    if (state.month >= R.months) {
+    if (state.week >= R.weeks) {
       state.ending = judge(state);
       state.phase = 'ending';
       return;
     }
-    state.month++;
+    state.week++;
     state.phase = 'home';
   }
 
@@ -288,8 +344,8 @@
   window.Rules = {
     AB, SCHED, ENDING, CONCEPTS,
     setRng: f => { rng = f; },
-    abName, fmtFans, dateLabel, newState, isUnlocked, lockText, canStart, praise,
+    abName, fmtFans, dateLabel, weekHas, newState, isUnlocked, lockText, canStart, praise,
     startMonth, peekSlot, playSlot, finishMonth, afterResult, eligibleConcepts, pickList,
-    stageScore, rankOf, doComeback, nextMonth, fillLast, rankedAbilities, judge, endingTexts
+    stageScore, rankOf, doComeback, nextMonth, isBirthday, celebrate, affinityOf, giftReady, takeGift, fillLast, rankedAbilities, judge, endingTexts
   };
 })();

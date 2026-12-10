@@ -10,6 +10,7 @@ window.CHARACTER = {
   intro: '이미 데뷔한 아티스트.',            // [임시]
   start: { perf: 0, myst: 0, soc: 0, cute: 0, scary: 0, humor: 0 },
   startFans: 50000,
+  birthday: { month: 9, day: 23 },            // 게임은 생일에 시작합니다
   sprite: {                                   // 정면, 측면(오른쪽 보기), 후면
     src: 'img/캐릭터_게임용.png',
     w: 24, h: 45,
@@ -17,11 +18,13 @@ window.CHARACTER = {
   },
   food: { like: '당근카레', dislike: '고수샐러드' },   // [임시] 2단계 간식에서 씁니다
   lines: {                                    // [임시] 말투
-    home:     ['오늘도 잘 해보자.', '이번 달은 뭘 할까?', '준비됐어.', '컨디션 괜찮아.'],
+    home:     ['오늘도 잘 해보자.', '이번 주는 뭘 할까?', '준비됐어.', '컨디션 괜찮아.'],
     tired:    ['몸이 좀 무거워...', '조금만 쉬고 싶어.'],
     sad:      ['요즘 좀 지치네.', '재미있는 거 없을까?'],
-    comeback: ['이번 달 끝에 컴백이야!', '컴백 준비, 떨린다.'],
+    comeback: ['이번 주 끝에 컴백이야!', '컴백 준비, 떨린다.'],
     praised:  ['헤헤, 고마워!', '힘이 난다!'],
+    birthday: ['생일 축하 고마워!', '올해도 잘 부탁해.'],
+    gifts:    ['손편지', '작은 꽃다발', '직접 구운 쿠키', '커플 키링'],
     care:     '힘들어... 쉬어도 돼?',
     rest:     '고마워, 푹 잘게.',
     sick:     '으으... 앓아누웠어.',
@@ -40,17 +43,19 @@ window.DATA = {
   ],
 
   rules: {
-    months: 60,              // [기획] 5년
-    slots: 4,                // [기획]
-    gainRate: 0.4,           // [기획] 표의 점수 x 0.4
+    weeks: 260,              // 5년. 한 차례는 한 주
+    slots: 7,                // 하루에 한 칸
+    gainRate: 0.055,         // 하루에 오르는 양 = 표의 점수 x 0.055
+    fanScale: 0.13,          // 하루 활동의 팬 = 표의 팬 x 0.13
     abilityMax: 100,         // [기획]
     startStamina: 100,
     startMood: 70,
     // 앓아눕기, 번아웃
-    sickRestStamina: 60,     // 앓아누우면 한 칸 쉬고 체력 60
+    sickSlots: 2,
+    sickRestStamina: 60,     // 앓아누우면 이틀 쉬고 체력 60
     burnoutStamina: 30,      // [기획] 체력 30 이하이면서
     burnoutMood: 20,         // [기획] 기분 20 이하
-    burnoutSlots: 2,
+    burnoutSlots: 5,
     burnoutRecover: { stamina: 80, mood: 70 }
   },
 
@@ -61,12 +66,19 @@ window.DATA = {
     careStamina: 30,         // 이 이하이면 "쉬게 하기" 말풍선
     careMood: 25,
     praiseMood: 10,          // 칭찬: 기분 +10, 달마다 한 번
+    birthdayMood: 20,        // 생일 축하: 기분
+    birthdayFans: 10000,     // 생일 축하: 팬 (첫 생일은 시작이라 없음)
+    // 친밀도 (0~100)
+    affinity: { start: 10, praise: 0.5, rest: 0.2, birthday: 5, gift: 3, collapse: -5 },
+    gift: { affinity: 30, mood: 50, stamina: 40, moodUp: 10 },   // 유저 생일 선물 조건과 효과
     // 활동 성공: score = (그 스케줄이 보는 능력 평균 + 기분) / 2   (0~100)
     star3Base: 0.10, star3Per: 0.50,   // 별 셋 확률 = 0.10 + 0.50 x score/100
     star1Base: 0.35, star1Per: 0.30,   // 별 하나 확률 = 0.35 - 0.30 x score/100
     star1LowMood: 30, star1LowMoodAdd: 0.25,   // 기분 30 미만이면 +0.25
     starFans: [0.3, 1, 2],   // 별 하나, 둘, 셋일 때 팬 배수
-    star1Mood: -5            // 별 하나면 기분 추가 감소
+    star1Mood: -5,           // 실패면 기분 추가 감소
+    star3Mood: 3,            // 대성공이면 기분 추가
+    starGain: [0.5, 1, 1.5]  // 작업이 실패, 성공, 대성공일 때 오르는 양 배수
   },
 
   tabs: [
@@ -96,8 +108,12 @@ window.DATA = {
     { id: 'netflix', tab: 'daily', name: '넷플릭스',  short: '넷플',    place: 'home',    points: { humor: 2, scary: 1 }, stamina: 8, mood: 9, lines: ['한 편만 더...', '이거 너무 웃겨.'] },
     { id: 'cook',    tab: 'daily', name: '요리',      short: '요리',    place: 'kitchen', points: { soc: 2, humor: 1 },  stamina: 6,  mood: 9, lines: ['맛있게 됐다!', '다음엔 나눠 먹자.'] },
     { id: 'garden',  tab: 'daily', name: '가드닝',    short: '가드닝',  place: 'garden',  points: { cute: 2, soc: 1 },   stamina: 10, mood: 9, lines: ['새 잎이 났어.', '쑥쑥 자라라.'] },
-    { id: 'sleep',   tab: 'daily', name: '푹 자기',   short: '푹 자기', place: 'bed',     points: {},                    stamina: 35, mood: 4, lines: ['잘 잤다.', '쿨... 쿨...'] }
+    { id: 'sleep',   tab: 'daily', name: '푹 자기',   short: '취침', place: 'bed',     points: {},                    stamina: 35, mood: 4, lines: ['잘 잤다.', '쿨... 쿨...'] }
   ],
+
+  // [임시] 작업의 실패, 성공, 대성공 대사 (성공은 스케줄의 lines)
+  workFail:  ['으, 자꾸 틀려...', '오늘은 영 안 풀리네.'],
+  workGreat: ['완벽해! 감 잡았어.', '이거다! 오늘 최고야.'],
 
   // [임시] 활동의 별 하나, 둘, 셋 대사
   actLines: {
@@ -118,7 +134,8 @@ window.DATA = {
   comeback: {
     mainMin: 50,          // [기획]
     subMin: 35,           // [기획]  주 >= 보조
-    gap: 6,               // [기획] 컴백 사이 6달 이상
+    gap: 26,              // 컴백 사이 26주 이상
+    lead: 4,              // 예고하고 4주 뒤에 컴백
     moodDivisor: 4,       // [기획] 점수 = 주 x 2 + 보조 + 기분/4
     // [임시] 점수가 앞에서부터 이 값 이상이면 1위, 2위 ... 9위. 모두 못 넘으면 10위
     rankScore: [200, 190, 182, 175, 168, 162, 156, 150, 142],
