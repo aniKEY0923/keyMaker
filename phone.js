@@ -1,7 +1,7 @@
 // 폰 세로 화면(240 x 420). 위에는 방, 아래에는 조작. 버튼 이름은 가로 화면과 같습니다
 (function () {
   window.PhoneUI = function (h) {
-    const { D, C, R, S, ui, COL, BIG, rect, text, textC, wrap, width, dark, paper, hit, button, gauge, act } = h;
+    const { D, C, R, S, ui, COL, BIG, SMALL, rect, text, textC, wrap, width, dark, paper, hit, button, gauge, act } = h;
     const g = () => h.g();
     const st = () => h.state();
     const W = 240, H = 420, VIEW = 180, MID = W / 2;
@@ -35,7 +35,7 @@
         const yy = y + (i < 4 ? 0 : 23);
         const id = s.plan[i];
         paper(x, yy, 54, 20, i === selected ? COL.on : COL.paper);
-        textC(id ? R.SCHED[id].short : h.DAYS[i], x + 27, yy + 4, id ? COL.ink : COL.mute);
+        textC(id ? R.SCHED[id].short : h.DAYS[i], x + 27, yy + 4, id ? COL.ink : COL.mute, SMALL);
         if (fn) hit('week' + i, x, yy, 54, 20, () => fn(i));
       }
     }
@@ -60,7 +60,7 @@
       panel();
       button('new', 60, 222, 120, 28, '새로 하기', saved ? '' : 'go', act.newGame);
       button('continue', 60, 260, 120, 28, '이어하기', saved ? 'go' : 'lk', act.resume);
-      button('dex', 60, 298, 120, 28, '도감 (준비 중)', 'lk', () => h.toast('도감은 2단계에서 열려요'));
+      button('dex', 60, 298, 120, 28, '도감', '', () => { ui.screen = 'dex'; });
       if (ui.confirmNew) {
         ui.hits = [];
         rect(0, 0, W, H, 'rgba(0,0,0,.6)');
@@ -88,7 +88,7 @@
       hud(246);
       button('plan', 30, 282, 180, 28, '스케줄 짜기', 'go', h.openPlan);
       button('status', 30, 322, 56, 24, '상태', '', () => { ui.showStatus = true; });
-      button('snack', 92, 322, 56, 24, '간식', 'lk', () => h.toast('간식은 2단계에서'));
+      button('gifts', 92, 322, 56, 24, '선물', '', () => { ui.showGift = true; });
       button('praise', 154, 322, 56, 24, '칭찬', s.praised ? 'lk' : '', act.praise);
     }
 
@@ -101,7 +101,7 @@
       const p = kind === 'gift' ? s.player : C.birthday;
       paper(20, 10, 200, 48);
       textC(p.month + '월 ' + p.day + '일', MID, 15, COL.mute);
-      textC(kind === 'gift' ? p.name + ', 생일 축하해!' : C.name + '의 생일!', MID, 33, '#b8402a');
+      textC(kind === 'gift' ? p.name + ', 생일 축하해!' : h.callName() + '의 생일!', MID, 33, '#b8402a');
       S.character(g(), 80, 150 - Math.floor(ui.now / 300) % 2 * 3, 'front', false, 1);
       if (kind === 'gift') {
         rect(140, 124, 40, 24, '#d8508f'); rect(137, 118, 46, 8, '#e8709f');
@@ -112,7 +112,7 @@
       }
       panel();
       const d = R.dateLabel(s.week);
-      textC(kind === 'gift' ? '키가 몰래 준비했어요.' : s.week === 1 ? '오늘부터 함께해요.' : d.year + '년차 생일이에요.', MID, 220, COL.paper);
+      textC(kind === 'gift' ? h.callName(true) + ' 몰래 준비했어요.' : s.week === 1 ? '오늘부터 함께해요.' : d.year + '년차 생일이에요.', MID, 220, COL.paper);
       if (kind === 'gift') button('gift', 50, 262, 140, 32, '선물 받기', 'go', act.gift);
       else button('birthday', 50, 262, 140, 32, '생일 축하해!', 'go', act.celebrate);
     }
@@ -187,13 +187,21 @@
       button('skip', care ? 124 : 50, 308, care ? 98 : 140, 30, '빨리 넘기기', '', act.skip);
     }
 
+    // 상태 창과 주 결과: 위쪽에 방과 키가 보입니다
     function stats(withDelta) {
       const s = st();
       rect(0, 0, W, H, COL.base);
-      dark(6, 6, 112, 18, withDelta ? '이번 주 결과' : '상태');
-      if (!withDelta) dark(124, 6, 110, 18, '친밀도 ' + R.affinityOf(s), '#ff9ac0');
+      const c = g();
+      c.save();
+      c.beginPath(); c.rect(0, 0, W, 80); c.clip();
+      c.translate(-40, -56);
+      S.draw(c, 'home', ui.now);
+      c.restore();
+      S.character(g(), MID, 78 - Math.floor(ui.now / 600) % 2, 'front', false, 1);
+      dark(6, 6, 80, 20, withDelta ? '이번 주 결과' : '상태');
+      if (!withDelta) dark(150, 6, 84, 20, '친밀도 ' + R.affinityOf(s), '#ff9ac0');
       D.abilities.forEach((a, i) => {
-        const y = 34 + i * 20;
+        const y = 88 + i * 19;
         text(a.name, 10, y, COL.paper);
         gauge(72, y + 3, withDelta ? 104 : 128, s.stats[a.id], a.color);
         text(String(Math.floor(s.stats[a.id])), withDelta ? 182 : 208, y, COL.paper);
@@ -202,12 +210,12 @@
           if (diff > 0) text('+' + diff, 206, y, COL.on);
         }
       });
-      paper(6, 162, 228, 156);
-      textC(withDelta ? '이번 주 소식' : '가까운 컨셉', MID, 168);
-      rect(14, 184, 212, 1, COL.mute);
-      let y = 190;
+      paper(6, 206, 228, 146);
+      textC(withDelta ? '이번 주 소식' : '가까운 컨셉', MID, 211);
+      rect(14, 227, 212, 1, COL.mute);
+      let y = 232;
       if (withDelta) {
-        h.newsLines().forEach(n => wrap(n.t, 210).forEach(line => { if (y <= 300) { text(line, 15, y, n.c); y += 15; } }));
+        h.newsLines().forEach(n => wrap(n.t, 210).forEach(line => { if (y <= 336) { text(line, 15, y, n.c); y += 14; } }));
       } else {
         h.nearList().forEach(n => {
           text(n.c.name, 15, y, '#b8402a'); y += 15;
@@ -216,14 +224,14 @@
           if (n.sub) need.push(R.abName(n.c.sub) + ' ' + n.sub);
           const msg = n.over ? R.abName(n.c.main) + '를 더 높게' : need.length ? need.join(', ') + ' 더' : '조건 달성!';
           wrap(msg, 204).forEach(line => { text(line, 19, y, need.length || n.over ? COL.ink : '#1f7a6a'); y += 14; });
-          y += 8;
+          y += 6;
         });
       }
-      hud(328);
+      hud(358);
       if (withDelta) {
         const cb = s.comeback && s.comeback.week === s.week;
-        button('next', 50, 362, 140, 28, cb ? '컴백 무대로' : s.week >= D.rules.weeks ? '5년의 끝' : '다음 주', 'go', act.afterResult);
-      } else button('close', 50, 362, 140, 28, '닫기', 'go', () => { ui.showStatus = false; });
+        button('next', 50, 384, 140, 28, cb ? '컴백 무대로' : s.week >= D.rules.weeks ? '5년의 끝' : '다음 주', 'go', act.afterResult);
+      } else button('close', 50, 384, 140, 28, '닫기', 'go', () => { ui.showStatus = false; });
     }
 
     function pickConcept() {

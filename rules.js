@@ -15,6 +15,10 @@
 
   let rng = Math.random;
 
+  // 능력이 높을수록 덜 오릅니다. 0 에서 gainCurve.low 배, 100 에서 gainCurve.high 배
+  const curveAt = v => R.gainCurve ? R.gainCurve.low + (R.gainCurve.high - R.gainCurve.low) * v / R.abilityMax : 1;
+  const gainOf = (state, k, pts) => pts * R.gainRate * curveAt(state.stats[k]);
+
   function newState() {
     const stats = {}, raised = {};
     AB.forEach(a => { stats[a] = C.start[a] || 0; raised[a] = 0; });
@@ -47,9 +51,57 @@
     };
   }
 
+  function giveGift(state, id) {
+    const x = D.giftItems.find(i => i.id === id);
+    state.gaveWeek = state.week;
+    state.mood = clamp(state.mood + x.mood, 0, 100);
+    state.stamina = clamp(state.stamina + (x.stamina || 0), 0, 100);
+    bond(state, x.affinity);
+    if (x.kind === 'food') state.snacks++;
+    if (x.ability) state.stats[x.ability] = round2(Math.min(R.abilityMax, state.stats[x.ability] + D.giftAbilityUp));
+    let effect = '기분 ' + (x.mood > 0 ? '+' : '') + x.mood;
+    if (x.stamina) effect += ', 체력 +' + x.stamina;
+    if (x.ability) effect += ', ' + abName(x.ability) + ' +' + D.giftAbilityUp;
+    return { line: x.line, effect };
+  }
+
+  // 새 주가 시작될 때 가끔, 키가 혼자 외출해서 선물을 사 옵니다
+  function tryOuting(state) {
+    const O = D.outing;
+    if (state.outing || (state.lastOuting && state.week - state.lastOuting < O.gap)) return;
+    const top = rankedAbilities(state)[0];
+    if (affinityOf(state) < O.affinity || state.mood < O.mood || state.stats[top] < O.ability) return;
+    if (rng() < O.chance) state.outing = { week: state.week, ability: top };
+  }
+
+  function takeOuting(state) {
+    if (!state.outing) return;
+    state.gifts = (state.gifts || []).concat({ week: state.week, item: D.outing.gifts[state.outing.ability].item });
+    state.lastOuting = state.week;
+    state.outing = null;
+    state.mood = clamp(state.mood + T.gift.moodUp, 0, 100);
+    bond(state, T.affinity.gift);
+  }
+
+  // 부를 이름에 따른 타고난 능력. 새 게임 첫 주에 한 번만
+  function applyTrait(state, nick) {
+    if (state.trait || state.week !== 1) return;
+    const known = nick !== 'custom' && Object.prototype.hasOwnProperty.call(D.traits, nick);
+    const t = D.traits[known ? nick : 'custom'];
+    let add = t.add;
+    if (!add) {
+      const a = AB[Math.floor(rng() * AB.length)];
+      const rest = AB.filter(x => x !== a);
+      add = { [a]: 8, [rest[Math.floor(rng() * rest.length)]]: 4 };
+    }
+    for (const k in add) state.stats[k] = Math.min(R.abilityMax, state.stats[k] + add[k]);
+    state.trait = nick;
+    state.hello = t.line;
+  }
+
   function isUnlocked(state, id) {
     const u = SCHED[id].unlock;
-    if (!u) return true;
+    if (!u || window.UNLOCK_ALL) return true;   // UNLOCK_ALL 은 개발 메뉴의 디버그용
     if (u.fans != null) return state.fans >= u.fans;
     return state.stats[u.ability] >= u.value;
   }
@@ -189,7 +241,7 @@
       const quality = s.tab === 'work' ? T.starGain[res.stars - 1] : 1;
       for (const k in s.points) {
         const before = state.stats[k];
-        state.stats[k] = round2(Math.min(R.abilityMax, before + s.points[k] * R.gainRate * factor * quality));
+        state.stats[k] = round2(Math.min(R.abilityMax, before + s.points[k] * R.gainRate * factor * quality * curveAt(before)));
         res.gains[k] = round2(state.stats[k] - before);
         state.raised[k]++;
       }
@@ -302,6 +354,7 @@
     }
     state.week++;
     state.phase = 'home';
+    tryOuting(state);
   }
 
   function fillLast(state) {
@@ -321,13 +374,12 @@
     if (state.burnouts >= E.burnouts) return 'rest';
     if (state.snacks >= E.snacks) return 'chubby';
     if (AB.every(a => state.stats[a] >= E.allMin) && state.comebacks.length >= E.allComebacks) return 'allround';
-    const done = state.comebacks.map(c => c.id);
-    const [a, b] = rankedAbilities(state);
-    const top = CONCEPTS.find(c => c.main === a && c.sub === b);
-    if (top && done.includes(top.id)) return top.id;
-    if (!done.length) return 'preparing';
-    const sum = id => state.stats[ENDING[id].main] + state.stats[ENDING[id].sub];
-    return done.slice().sort((x, y) => (sum(y) - sum(x)) || (state.stats[ENDING[y].main] - state.stats[ENDING[x].main]))[0];
+    if (!state.comebacks.length) return 'preparing';
+    // [조정 12/12] 컴백한 컨셉과 상관없이 키운 능력으로 정합니다.
+    // 1등 능력이 주 능력인 컨셉 가운데 보조 능력이 가장 높은 것 (1, 2등 짝이 있으면 그 컨셉)
+    const order = rankedAbilities(state);
+    return CONCEPTS.filter(c => c.main === order[0])
+      .sort((x, y) => order.indexOf(x.sub) - order.indexOf(y.sub))[0].id;
   }
 
   function endingTexts(id, comebackCount, fans) {
@@ -342,7 +394,7 @@
   }
 
   window.Rules = {
-    AB, SCHED, ENDING, CONCEPTS,
+    AB, gainOf, applyTrait, giveGift, tryOuting, takeOuting, SCHED, ENDING, CONCEPTS,
     setRng: f => { rng = f; },
     abName, fmtFans, dateLabel, weekHas, newState, isUnlocked, lockText, canStart, praise,
     startMonth, peekSlot, playSlot, finishMonth, afterResult, eligibleConcepts, pickList,

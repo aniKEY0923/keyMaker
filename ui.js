@@ -2,8 +2,9 @@
 (function () {
   const D = window.DATA, C = window.CHARACTER, R = window.Rules, S = window.Scenes;
   const SAVE_KEY = 'mmkiwoogi-proto-save-v2';
-  const FONT = '12px Galmuri11, "Malgun Gothic", sans-serif';
-  const BIG = '24px Galmuri11, "Malgun Gothic", sans-serif';
+  const FONT = '10px Galmuri9, Galmuri11, "Malgun Gothic", sans-serif';
+  const SMALL = '10px Galmuri9, Galmuri11, "Malgun Gothic", sans-serif';   // 버튼 글씨
+  const BIG = '20px Galmuri9, Galmuri11, "Malgun Gothic", sans-serif';
 
   const COL = {
     base: '#151236', paper: '#fffdf5', ink: '#1c1724', on: '#ffd66b', go: '#ff9a5c',
@@ -11,6 +12,7 @@
   };
 
   let canvas, g;
+  let extra = null;           // 도감, 선물, 외출 (extra.js)
   let state = null;
   let tall = false, phone = null;   // 폰 세로 화면
   const ui = {
@@ -24,6 +26,7 @@
     broadcast: false,     // 방송 출연 펼침
     showPlan: false,
     showStatus: false,
+    showGift: false,
     confirmNew: false,
     toast: null,
     bubble: null,         // 홈 말풍선
@@ -57,7 +60,7 @@
     g.font = font || FONT;
     g.fillStyle = c || COL.ink;
     g.textBaseline = 'alphabetic';
-    g.fillText(t, Math.round(x), Math.round(y) + (font === BIG ? 21 : 11));
+    g.fillText(t, Math.round(x), Math.round(y) + (font === BIG ? 19 : 10));
   }
   function textC(t, cx, y, c, font) { text(t, cx - Math.floor(width(t, font) / 2), y, c, font); }
   function wrap(t, w) {
@@ -89,7 +92,7 @@
       rect(x + 2, y + 2, w, h, COL.ink);
       paper(x, y, w, h, style === 'go' ? COL.go : style === 'on' ? COL.on : COL.paper);
     }
-    textC(label, x + w / 2, y + Math.floor((h - 12) / 2), style === 'lk' ? '#6a6480' : COL.ink);
+    textC(label, x + w / 2, y + Math.floor((h - 10) / 2) - 1, style === 'lk' ? '#6a6480' : COL.ink, SMALL);
     if (fn) hit(id, x, y, w, h, fn);
   }
   function gauge(x, y, w, v, c) {
@@ -123,7 +126,7 @@
       const x = 6 + i * 44;
       const id = state.plan[i];
       paper(x, y, 42, 17, i === selected ? COL.on : COL.paper);
-      textC(id ? R.SCHED[id].short : DAYS[i], x + 21, y + 2, id ? COL.ink : COL.mute);
+      textC(id ? R.SCHED[id].short : DAYS[i], x + 21, y + 2, id ? COL.ink : COL.mute, SMALL);
       if (fn) hit('week' + i, x, y, 42, 17, () => fn(i));
     }
   }
@@ -150,7 +153,8 @@
     },
     celebrate() {
       const fans = R.celebrate(state);
-      ui.bubble = { text: pick(C.lines.birthday), week: state.week };
+      ui.bubble = { text: state.hello || pick(C.lines.birthday), week: state.week };
+      delete state.hello;
       toast(fans ? '팬 +' + R.fmtFans(fans) : '기분이 좋아졌어요');
       save();
     },
@@ -205,7 +209,7 @@
       enterGame();
       askProfile();
     });
-    button('dex', 110, 126, 100, 20, '도감 (준비 중)', 'lk', () => toast('도감은 2단계에서 열려요'));
+    button('dex', 110, 126, 100, 20, '도감', '', () => { ui.screen = 'dex'; });
     button('setting', 284, 154, 32, 20, '설정', 'lk', () => toast('설정은 다음 단계에서'));
 
     if (ui.confirmNew) {
@@ -228,14 +232,25 @@
   }
 
   // 시험 화면에는 profile.js 가 없어 건너뜁니다
+  // 유저가 고른 이름. subject 면 '이', '가' 를 붙입니다 (받침 있는 말만 '이')
+  function callName(subject) {
+    const n = (state && state.player && state.player.nick) || C.name;
+    if (!subject) return n;
+    const c = n.charCodeAt(n.length - 1) - 0xac00;
+    return n + (c >= 0 && c <= 11171 && c % 28 ? '이' : '가');
+  }
+
   function askProfile() {
-    if (!window.Profile || ui.noSave || state.player) return;
-    window.Profile.ask(p => { state.player = p; ui.bubble = null; save(); });
+    if (!window.Profile || ui.noSave || (state.player && state.player.nick)) return;
+    window.Profile.ask(p => {
+      if (!state.player) R.applyTrait(state, p.nick);
+      state.player = p; ui.bubble = null; save();
+    }, state.player);
   }
 
   function enterGame() {
     ui.screen = 'game';
-    ui.showPlan = ui.showStatus = ui.broadcast = false;
+    ui.showPlan = ui.showStatus = ui.showGift = ui.broadcast = false;
     ui.scene = null;
     ui.bubble = null;
     ui.sel = 0;
@@ -271,7 +286,7 @@
     hud();
     button('plan', 144, 156, 48, 20, '스케줄', 'go', openPlan);
     button('status', 196, 156, 36, 20, '상태', '', () => { ui.showStatus = true; });
-    button('snack', 236, 156, 36, 20, '간식', 'lk', () => toast('간식은 2단계에서'));
+    button('gifts', 236, 156, 36, 20, '선물', '', () => { ui.showGift = true; });
     button('praise', 276, 156, 40, 20, '칭찬', state.praised ? 'lk' : '', () => {
       if (!R.praise(state)) return toast('칭찬은 달마다 한 번');
       ui.bubble = { text: pick(C.lines.praised), week: state.week };
@@ -290,7 +305,7 @@
     for (let i = 0; i < 40; i++) rect((i * 83) % 320, (i * 47 + Math.floor(ui.now / 40)) % 130, 3, 3, ['#ffd66b', '#ff9a5c', '#5fd0bd', '#d8508f'][i % 4]);
     paper(60, 8, 200, 48);
     textC(b.month + '월 ' + b.day + '일', 160, 13, COL.mute);
-    textC(C.name + '의 생일!', 160, 27, '#b8402a', BIG);
+    textC(callName() + '의 생일!', 160, 27, '#b8402a', BIG);
     S.character(g, 110, 146 - Math.floor(ui.now / 300) % 2 * 3, 'front', false, 1);
     // 케이크
     rect(176, 128, 56, 18, '#fffdf5'); rect(176, 128, 56, 5, '#d8508f'); rect(184, 116, 40, 12, '#ffd9a0'); rect(184, 116, 40, 3, '#d8508f');
@@ -299,7 +314,8 @@
     dark(90, 60, 140, 16, state.week === 1 ? '오늘부터 함께해요.' : d.year + '년차 생일이에요.');
     button('birthday', 116, 154, 88, 20, '생일 축하해!', 'go', () => {
       const fans = R.celebrate(state);
-      ui.bubble = { text: pick(C.lines.birthday), week: state.week };
+      ui.bubble = { text: state.hello || pick(C.lines.birthday), week: state.week };
+      delete state.hello;
       toast(fans ? '기분이 좋아졌어요. 팬 +' + R.fmtFans(fans) : '기분이 좋아졌어요');
       save();
     });
@@ -320,7 +336,7 @@
     const y = 120 - Math.floor(ui.now / 400) % 2 * 2;
     rect(172, y + 8, 40, 24, '#d8508f'); rect(169, y + 2, 46, 8, '#e8709f');
     rect(189, y + 2, 6, 30, '#ffd66b'); rect(182, y - 4, 8, 6, '#ffd66b'); rect(194, y - 4, 8, 6, '#ffd66b');
-    dark(80, 60, 160, 16, '키가 몰래 준비했어요.');
+    dark(80, 60, 160, 16, callName(true) + ' 몰래 준비했어요.');
     button('gift', 120, 154, 80, 20, '선물 받기', 'go', () => {
       const item = R.takeGift(state);
       ui.bubble = { text: item + ', 마음에 들어?', week: state.week };
@@ -356,7 +372,7 @@
     if (!id) return ['스케줄을 누르면 고른 날에 들어가요.', '남은 날은 채우기로 한 번에 넣어요.'];
     const s = R.SCHED[id];
     const name = (s.broadcast ? '방송 출연: ' : '') + s.name;
-    const gains = Object.keys(s.points).map(k => R.abName(k) + '+' + (Math.round(s.points[k] * D.rules.gainRate * 100) / 100));
+    const gains = Object.keys(s.points).map(k => R.abName(k) + '+' + (Math.round(R.gainOf(state, k, s.points[k]) * 100) / 100));
     const sign = v => (v > 0 ? '+' : '') + v;
     return [
       name + '   체력 ' + sign(s.stamina) + ', 기분 ' + sign(s.mood) + (s.fans ? ', 팬 증가' : ''),
@@ -574,12 +590,20 @@
     return out;
   }
 
+  // 상태 창과 주 결과: 스케줄 짜기처럼 위쪽에 방과 키가 보입니다
   function drawStats(withDelta) {
     if (tall) return phone.stats(withDelta);
     rect(0, 0, 320, 180, COL.base);
-    dark(4, 4, 96, 18, withDelta ? '이번 주 결과' : '상태');
+    g.save();
+    g.beginPath(); g.rect(0, 0, 320, 67); g.clip();
+    g.translate(0, -80);
+    S.draw(g, 'home', ui.now);
+    g.restore();
+    S.character(g, 120, 64 - Math.floor(ui.now / 600) % 2, 'front', false, 1);
+    dark(4, 4, withDelta ? 84 : 68, 17, withDelta ? '이번 주 결과' : '상태');
+    if (!withDelta) dark(4, 25, 84, 17, '친밀도 ' + R.affinityOf(state), '#ff9ac0');
     D.abilities.forEach((a, i) => {
-      const y = 28 + i * 21;
+      const y = 72 + i * 14;
       const v = state.stats[a.id];
       text(a.name, 6, y, COL.paper);
       gauge(58, y + 3, withDelta ? 86 : 90, v, a.color);
@@ -590,28 +614,25 @@
       }
     });
     if (withDelta) {
-      paper(204, 28, 112, 122);
-      textC('이번 주 소식', 260, 33);
-      rect(210, 47, 100, 1, COL.mute);
-      let y = 52;
+      paper(204, 70, 112, 106);
+      textC('이번 주 소식', 260, 72);
+      rect(210, 86, 100, 1, COL.mute);
+      let y = 89;
       for (const n of newsLines()) {
-        for (const line of wrap(n.t, 102)) { if (y > 136) break; text(line, 210, y, n.c); y += 13; }
-        y += 4;
+        for (const line of wrap(n.t, 102)) { if (y > 163) break; text(line, 210, y, n.c); y += 12; }
+        y += 3;
       }
-    }
-    if (!withDelta) {
-      drawNear();
-      dark(104, 4, 92, 18, '친밀도 ' + R.affinityOf(state), '#ff9ac0');
-    }
-    hud();
-    if (withDelta) {
       const cb = state.comeback && state.comeback.week === state.week;
-      button('next', 244, 156, 72, 20, cb ? '컴백 무대로' : state.week >= D.rules.weeks ? '5년의 끝' : '다음 주', 'go', () => {
+      button('next', 244, 4, 72, 20, cb ? '컴백 무대로' : state.week >= D.rules.weeks ? '5년의 끝' : '다음 주', 'go', () => {
         R.afterResult(state);
         ui.pickIdx = ui.pickPage = 0;
         save();
       });
-    } else button('close', 244, 156, 72, 20, '닫기', 'go', () => { ui.showStatus = false; });
+    } else {
+      drawNear();
+      button('close', 244, 4, 72, 20, '닫기', 'go', () => { ui.showStatus = false; });
+    }
+    hud();
   }
 
   // 아직 안 한 컨셉 가운데 조건에 가장 가까운 두 개
@@ -628,13 +649,12 @@
     return near;
   }
   function drawNear() {
-    const near = nearList();
-    paper(180, 28, 136, 122);
-    textC('가까운 컨셉', 248, 32);
-    rect(186, 46, 124, 1, COL.mute);
-    near.forEach((n, i) => {
-      let y = 50 + i * 50;
-      text(n.c.name, 186, y, '#b8402a'); y += 14;
+    paper(180, 70, 136, 106);
+    textC('가까운 컨셉', 248, 72);
+    rect(186, 86, 124, 1, COL.mute);
+    nearList().forEach((n, i) => {
+      let y = 89 + i * 43;
+      text(n.c.name, 186, y, '#b8402a'); y += 13;
       if (n.main) { text(R.abName(n.c.main) + ' ' + n.main + ' 더', 190, y); y += 13; }
       if (n.sub) { text(R.abName(n.c.sub) + ' ' + n.sub + ' 더', 190, y); y += 13; }
       if (n.over) text(R.abName(n.c.main) + '를 더 높게', 190, y);
@@ -723,13 +743,17 @@
   function draw() {
     ui.hits = [];
     g.imageSmoothingEnabled = false;
+    extra.record();
     if (ui.screen === 'title') drawTitle();
+    else if (ui.screen === 'dex') extra.dex(tall);
     else if (ui.screen === 'preview') {
       const p = ui.endingPreview;
       drawEnding(p.id, p.comebacks, p.fans, true);
     } else if (state.phase === 'home') {
       if (R.isBirthday(state)) drawBirthday();
-      else if (R.giftReady(state) && !ui.showPlan && !ui.showStatus) drawGift();
+      else if (R.giftReady(state) && !ui.showPlan && !ui.showStatus && !ui.showGift) drawGift();
+      else if (state.outing && !ui.showPlan && !ui.showStatus && !ui.showGift) extra.outing(tall);
+      else if (ui.showGift) extra.giftMenu(tall);
       else if (ui.showPlan) drawPlan(); else if (ui.showStatus) drawStats(false); else drawHome();
     } else if (state.phase === 'watch') drawWatch();
     else if (state.phase === 'result') drawStats(true);
@@ -752,7 +776,7 @@
 
   // 화면이 바뀐 바로 뒤에 같은 자리를 또 누르는 실수를 막습니다
   let screenKey = '', changedAt = -1000;
-  const keyNow = () => ui.screen + (state ? state.phase : '') + ui.showPlan + ui.showStatus;
+  const keyNow = () => ui.screen + (state ? state.phase : '') + ui.showPlan + ui.showStatus + ui.showGift;
 
   function tapAt(x, y) {
     ui.lastInput = ui.now;
@@ -779,6 +803,9 @@
     let k = Math.min(view.width * dpr / W, view.height * dpr / H);
     // 가로는 정수 배, 세로는 화면이 작아서 반 칸 단위까지 키웁니다
     k = Math.max(1, tall ? Math.floor(k * 2) / 2 : Math.floor(k));
+    // PC 에서는 전체 화면이어도 화면에서 3배(가로 960px)까지만 키웁니다
+    if (!tall && !window.matchMedia('(pointer:coarse)').matches) k = Math.min(k, Math.max(1, Math.floor(3 * dpr)));
+    document.documentElement.style.setProperty('--k', String(k / dpr));   // 입력창 글씨가 게임 글씨와 같은 크기가 되게
     canvas.style.width = (W * k / dpr) + 'px';
     canvas.style.height = (H * k / dpr) + 'px';
   }
@@ -786,9 +813,13 @@
   function init(el, opts) {
     canvas = el;
     g = canvas.getContext('2d');
+    extra = window.ExtraUI({
+      D, C, R, S, ui, COL, BIG, SMALL, SAVE_KEY, rect, text, textC, wrap, dark, paper, hit, button, toast, save,
+      g: () => g, state: () => state
+    });
     phone = window.PhoneUI({
       D, C, R, S, ui, COL, BIG, DAYS, rect, text, textC, wrap, width, dark, paper, hit, button, gauge, act,
-      g: () => g, state: () => state, toast, dateText, openPlan, previewLines, newsLines, nearList
+      g: () => g, state: () => state, SMALL, callName, toast, dateText, openPlan, previewLines, newsLines, nearList
     });
     fit();
     window.addEventListener('resize', fit);
@@ -801,7 +832,8 @@
     window.addEventListener('beforeunload', () => { if (ui.screen === 'game') save(); });
 
     const font = new FontFace('Galmuri11', 'url(' + window.FONT_DATA + ')');
-    return font.load().then(f => document.fonts.add(f)).catch(() => {}).then(() => {
+    const small = window.FONT9_DATA ? new FontFace('Galmuri9', 'url(' + window.FONT9_DATA + ')').load().then(f => document.fonts.add(f)).catch(() => {}) : null;
+    return Promise.all([font.load().then(f => document.fonts.add(f)).catch(() => {}), small]).then(() => {
       if (opts && opts.manual) return;
       let last = performance.now();
       const loop = now => {

@@ -33,7 +33,7 @@
   }
 
   function reset() {
-    Object.assign(UI.ui, { showPlan: false, showStatus: false, broadcast: false, scene: null, bubble: null, pickIdx: 0, pickPage: 0 });
+    Object.assign(UI.ui, { showPlan: false, showStatus: false, showGift: false, broadcast: false, scene: null, bubble: null, pickIdx: 0, pickPage: 0 });
   }
 
   // 달만 넘깁니다(능력은 그대로)
@@ -83,11 +83,18 @@
     box.append(el('button', { textContent: '닫기', onclick: toggle }),
       el('button', { textContent: '타이틀로', onclick: () => { UI.ui.screen = 'title'; render(); } }));
 
+    const unlock = el('input', { type: 'checkbox', checked: !!window.UNLOCK_ALL });
+    unlock.onchange = () => { window.UNLOCK_ALL = unlock.checked; };
+    box.append(el('h4', { textContent: '디버그' }), el('label', {}, '잠긴 요소 모두 열기', unlock));
+
     if (s && UI.ui.screen === 'game') {
       const d = R.dateLabel(s.week);
       const judge = R.ENDING[R.judge(s)].name;
       box.append(el('div', { className: 'info', textContent:
         `${s.week}번째 주 (${d.year}년차 ${d.mon}월 ${d.week}주), 상태 ${s.phase}\n컴백 ${s.comebacks.length}번, 번아웃 ${s.burnouts}, 앓음 ${s.sickCount}\n플레이 ${(s.playMs / 60000).toFixed(1)}분\n지금 끝나면: ${judge}` }));
+
+      box.append(el('h4', { textContent: '외출 선물' }),
+        el('button', { textContent: '외출 선물 받아 보기', onclick: () => { if (s.phase !== 'home') return alert('집 화면에서 눌러 주세요'); s.outing = { week: s.week, ability: R.rankedAbilities(s)[0] }; reset(); UI.save(); toggle(); } }));
 
       box.append(el('h4', { textContent: '컴백' }),
         el('button', { textContent: '지금 컴백해 보기', onclick: forceComeback }));

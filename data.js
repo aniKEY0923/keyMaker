@@ -4,7 +4,7 @@
 
 // ───────── 캐릭터 카드: 이 블록만 바꾸면 이름과 모습이 바뀝니다 ─────────
 window.CHARACTER = {
-  gameTitle: '샤이니 키 키우기',            // [기획] 샘플 제목
+  gameTitle: '키메이커',            // [기획] 샘플 제목
   name: '키',
   homeName: '키의 집',
   intro: '이미 데뷔한 아티스트.',            // [임시]
@@ -45,7 +45,7 @@ window.DATA = {
   rules: {
     weeks: 260,              // 5년. 한 차례는 한 주
     slots: 7,                // 하루에 한 칸
-    gainRate: 0.055,         // 하루에 오르는 양 = 표의 점수 x 0.055
+    gainRate: 0.04, gainCurve: { low: 3, high: 0.15 },   // [조정 12/12] 원래 0.055, 곡선 없음         // 하루에 오르는 양 = 표의 점수 x 0.055
     fanScale: 0.13,          // 하루 활동의 팬 = 표의 팬 x 0.13
     abilityMax: 100,         // [기획]
     startStamina: 100,
@@ -132,9 +132,9 @@ window.DATA = {
   },
 
   comeback: {
-    mainMin: 50,          // [기획]
-    subMin: 35,           // [기획]  주 >= 보조
-    gap: 26,              // 컴백 사이 26주 이상
+    mainMin: 25,          // [조정 12/12] 원래 50          // [기획]
+    subMin: 15,           // [조정 12/12] 원래 35           // [기획]  주 >= 보조
+    gap: 52,              // [조정 12/12] 컴백 사이 52주 이상 (1년에 한 번). 원래 26
     lead: 4,              // 예고하고 4주 뒤에 컴백
     moodDivisor: 4,       // [기획] 점수 = 주 x 2 + 보조 + 기분/4
     // [임시] 점수가 앞에서부터 이 값 이상이면 1위, 2위 ... 9위. 모두 못 넘으면 10위
@@ -148,7 +148,7 @@ window.DATA = {
   },
 
   // 엔딩 판정 기준 [기획] 제안 29, 34
-  endingRules: { burnouts: 3, snacks: 20, allMin: 48, allComebacks: 3 },
+  endingRules: { burnouts: 3, snacks: 100, allMin: 75, allComebacks: 4 },
 
   // ───────── 엔딩 카드: 이름표와 글 (이름표는 [기획], 글과 색은 [임시]) ─────────
   endings: [
@@ -189,4 +189,39 @@ window.DATA = {
     { min: 500000,  text: '큰 공연장이 매진됐다.' },
     { min: 1200000, text: '월드 투어를 돌았다.' }
   ]
+};
+
+// 키를 부를 이름에 따라 타고나는 능력 [조정 12/12]. 직접 적으면 두 능력이 무작위로 +8, +4
+window.DATA.traits = {
+  '키':     { add: { perf: 2, myst: 2, soc: 2, cute: 2, scary: 2, humor: 2 }, line: '내 이름 그대로네. 뭐든 해 볼게!' },
+  '기범이': { add: { soc: 8, myst: 4 },   line: '기범이라니, 왠지 마음이 차분해져.' },
+  '버미':   { add: { humor: 8, soc: 4 },  line: '버미? 벌써 웃음이 나.' },
+  '대장':   { add: { perf: 8, scary: 4 }, line: '대장이라고? 몸이 먼저 움직이는데!' },
+  '귀요미': { add: { cute: 8, soc: 4 },   line: '귀요미라니... 싫진 않아.' },
+  '말랑이': { add: { cute: 8, humor: 4 }, line: '말랑말랑, 힘 빼고 가 볼까.' },
+  custom:   { line: '처음 듣는 이름이야. 마음에 들어!' }
+};
+
+// 선물 버튼 [조정 12/12]. 이름과 대사, 수치는 임시입니다. 음식은 뚱키 엔딩에 셉니다
+window.DATA.giftItems = [
+  { id: 'curry',      kind: 'food',  name: '당근카레',   mood: 10, stamina: 10, affinity: 1,   line: '당근카레! 최고야.' },
+  { id: 'cake',       kind: 'food',  name: '케이크',     mood: 8,  stamina: 5,  affinity: 0.5, line: '달다. 한 입 먹을래?' },
+  { id: 'coriander',  kind: 'food',  name: '고수샐러드', mood: -5, stamina: 8,  affinity: 0,   line: '고수는... 마음만 받을게.' },
+  { id: 'candle',     kind: 'thing', name: '향초',       mood: 4,  affinity: 1, ability: 'myst', line: '향이 좋다. 켜 둘게.' },
+  { id: 'plant',      kind: 'thing', name: '화분',       mood: 4,  affinity: 1, ability: 'soc',  line: '같이 키우는 거지?' },
+  { id: 'headphone',  kind: 'thing', name: '헤드폰',     mood: 4,  affinity: 1, ability: 'perf', line: '이걸로 연습해야지.' },
+  { id: 'doll',       kind: 'thing', name: '인형',       mood: 4,  affinity: 1, ability: 'cute', line: '귀엽다. 이름 지어 줘.' }
+];
+window.DATA.giftAbilityUp = 0.5;
+// 키가 혼자 외출했다가 사 오는 선물. 높은 능력에 따라 다릅니다
+window.DATA.outing = {
+  affinity: 50, mood: 70, ability: 40, gap: 13, chance: 0.3,
+  gifts: {
+    perf:  { item: '공연 티켓',     line: '제일 앞자리야. 꼭 와.' },
+    myst:  { item: '작은 수정 구슬', line: '이거 보니까 네 생각 났어.' },
+    soc:   { item: '커플 머그컵',   line: '같이 쓰자고 두 개 샀어.' },
+    cute:  { item: '곰 인형',       line: '나 닮았지?' },
+    scary: { item: '해골 열쇠고리', line: '안 무서워. 자세히 봐.' },
+    humor: { item: '웃긴 안경',     line: '써 봐. 빨리!' }
+  }
 };
