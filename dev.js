@@ -96,6 +96,9 @@
       box.append(el('h4', { textContent: '외출 선물' }),
         el('button', { textContent: '외출 선물 받아 보기', onclick: () => { if (s.phase !== 'home') return alert('집 화면에서 눌러 주세요'); s.outing = { week: s.week, ability: R.rankedAbilities(s)[0] }; reset(); UI.save(); toggle(); } }));
 
+      box.append(el('h4', { textContent: '연말 시상식' }),
+        el('button', { textContent: '연말 시상식과 콘서트 보기', onclick: () => { if (s.phase !== 'home') return alert('집 화면에서 눌러 주세요'); s.ceremony = R.makeCeremony(s); reset(); UI.save(); toggle(); } }));
+
       box.append(el('h4', { textContent: '컴백' }),
         el('button', { textContent: '지금 컴백해 보기', onclick: forceComeback }));
 
@@ -178,6 +181,8 @@
     }
     if (['pick', 'stage'].includes(name)) { s.week = s.comeback.week; R.afterResult(s); }
     if (name === 'stage') R.doComeback(s, R.pickList(s)[0]);
+    if (name === 'vacation') { s.vacation = { pending: true, id: null }; s.restQueue = ['burnout', 'burnout']; }
+    if (name === 'ceremony' || name === 'ceremony2') { s.comebacks = [{ week: 20, id: 'badlove', rank: 2 }]; s.affinity = 70; s.ceremony = R.makeCeremony(s); UI.ui.cerStep = name === 'ceremony' ? 1 : 5; UI.ui.cerWeek = s.week; }
     if (name === 'ending') { s.comebacks = [{ id: 'badlove' }, { id: 'gasoline' }, { id: 'unreal' }]; s.fans = 1200000; s.phase = 'ending'; s.ending = 'badlove'; s.playMs = 31 * 60000; }
   };
 })();

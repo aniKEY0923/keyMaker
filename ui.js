@@ -476,9 +476,17 @@
     while (state.slot < D.rules.slots) {
       if (R.peekSlot(state).care) { newScene(); return; }
       R.playSlot(state, false);
+      if (state.vacation && state.vacation.pending) break;
     }
     advanceScene();
     save();
+  }
+
+  // 번아웃 휴가를 고르는 중인가. 번아웃이 온 장면의 연출이 끝난 뒤에 묻습니다
+  function vacationPending() {
+    if (!state || !state.vacation || !state.vacation.pending || state.phase === 'ending') return false;
+    const sc = ui.scene;
+    return !(state.phase === 'watch' && sc && sc.stage === 'act' && sc.t < ACT_MS);
   }
 
   function updateScene(dt) {
@@ -486,6 +494,7 @@
     const sc = ui.scene;
     if (!sc) return;
     sc.t += dt;
+    if (vacationPending()) return;
     if (sc.stage === 'enter' && sc.t >= (sc.next.care ? CARE_MS : ENTER_MS)) resolveScene(false);
     else if (sc.stage === 'act' && sc.t >= ACT_MS) advanceScene();
   }
@@ -744,6 +753,10 @@
     else if (ui.screen === 'preview') {
       const p = ui.endingPreview;
       drawEnding(p.id, p.comebacks, p.fans, true);
+    } else if (vacationPending()) {
+      extra.vacation(tall);
+    } else if (state.phase === 'home' && state.ceremony) {
+      extra.ceremony(tall);
     } else if (state.phase === 'home') {
       if (R.isBirthday(state)) drawBirthday();
       else if (R.giftReady(state) && !ui.showPlan && !ui.showStatus && !ui.showGift) drawGift();

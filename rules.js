@@ -65,6 +65,14 @@
     return { line: x.line, effect };
   }
 
+  // 번아웃 휴가 고르기
+  function chooseVacation(state, id) {
+    const v = D.vacations.find(x => x.id === id);
+    state.vacation = { pending: false, id };
+    if (v.affinity) bond(state, v.affinity);
+    return v;
+  }
+
   // 새 주가 시작될 때 가끔, 키가 혼자 외출해서 선물을 사 옵니다
   function tryOuting(state) {
     const O = D.outing;
@@ -227,8 +235,14 @@
       state.stamina = R.sickRestStamina;
     } else if (next.kind === 'burnout') {
       state.restQueue.shift();
-      state.stamina = R.burnoutRecover.stamina;
-      state.mood = R.burnoutRecover.mood;
+      const v = state.vacation && state.vacation.id ? D.vacations.find(x => x.id === state.vacation.id) : null;
+      state.stamina = v ? v.stamina : R.burnoutRecover.stamina;
+      state.mood = v ? v.mood : R.burnoutRecover.mood;
+      if (v && v.ability) {
+        const top = rankedAbilities(state)[0];
+        state.stats[top] = round2(Math.min(R.abilityMax, state.stats[top] + v.ability / R.burnoutSlots));
+      }
+      if (!state.restQueue.length) state.vacation = null;
     } else {
       let id = next.id;
       if (rest && id !== 'sleep') { id = 'sleep'; res.rested = true; bond(state, T.affinity.rest); }
@@ -257,6 +271,7 @@
       if (state.stamina <= R.burnoutStamina && state.mood <= R.burnoutMood) {
         state.burnouts++;
         for (let i = 0; i < R.burnoutSlots; i++) state.restQueue.push('burnout');
+        state.vacation = { pending: true, id: null };
         res.events.push('burnout');
         bond(state, T.affinity.collapse);
       } else if (state.stamina <= 0) {
@@ -355,6 +370,37 @@
     state.week++;
     state.phase = 'home';
     tryOuting(state);
+    if (weekHas(state.week, 12, 31) && state.ceremonyWeek !== state.week) state.ceremony = makeCeremony(state);
+  }
+
+  // 연말 시상식과 콘서트. 12월 31일이 든 주가 시작될 때 열립니다
+  function makeCeremony(state) {
+    const A = D.awards;
+    const since = state.yearStart || { week: 0, fans: C.startFans };
+    const cbs = state.comebacks.filter(c => c.week > since.week);
+    const best = cbs.length ? Math.min.apply(null, cbs.map(c => c.rank)) : 0;
+    const gain = state.fans - since.fans;
+    const top = rankedAbilities(state)[0];
+    const awards = [
+      { name: '올해의 가수상', won: !!best && best <= A.grandRank, hint: best ? '컴백 최고 ' + best + '위' : '올해 컴백이 없었어요' },
+      { name: '인기상', won: gain >= A.fansGain, hint: '올해 팬 +' + fmtFans(Math.max(0, gain)) },
+      { name: abName(top) + '상', won: state.stats[top] >= A.abilityMin, hint: abName(top) + ' ' + Math.floor(state.stats[top]) },
+      { name: '베스트 파트너상', won: affinityOf(state) >= A.affinity, hint: '친밀도 ' + Math.floor(affinityOf(state)) }
+    ];
+    const wins = awards.filter(a => a.won).length;
+    return { week: state.week, year: dateLabel(state.week).year, awards, wins, fans: A.concertFans + wins * A.winFans };
+  }
+
+  function finishCeremony(state) {
+    const c = state.ceremony;
+    if (!c) return;
+    state.fans += c.fans;
+    state.mood = clamp(state.mood + c.wins * D.awards.winMood, 0, 100);
+    bond(state, c.wins * 0.5);
+    state.awardsWon = (state.awardsWon || 0) + c.wins;
+    state.yearStart = { week: state.week, fans: state.fans };
+    state.ceremonyWeek = state.week;
+    state.ceremony = null;
   }
 
   function fillLast(state) {
@@ -394,7 +440,7 @@
   }
 
   window.Rules = {
-    AB, gainOf, applyTrait, giveGift, tryOuting, takeOuting, SCHED, ENDING, CONCEPTS,
+    AB, gainOf, applyTrait, giveGift, chooseVacation, makeCeremony, finishCeremony, tryOuting, takeOuting, SCHED, ENDING, CONCEPTS,
     setRng: f => { rng = f; },
     abName, fmtFans, dateLabel, weekHas, newState, isUnlocked, lockText, canStart, praise,
     startMonth, peekSlot, playSlot, finishMonth, afterResult, eligibleConcepts, pickList,

@@ -148,6 +148,82 @@
         save();
       }
     }
-    return { dex, giftMenu, outing, record, loadDex };
+    // ───────── 번아웃 휴가 고르기 ─────────
+    function vacation(tall) {
+      const W = tall ? 240 : 640, H = tall ? 420 : 360;
+      const s = st();
+      rect(0, 0, W, H, COL.base);
+      band(tall);
+      if (tall) {
+        paper(8, 88, 224, 40);
+        textC('번아웃이 왔어요', W / 2, 94, '#b8402a');
+        textC('어떻게 쉬게 할까요? (닷새)', W / 2, 110, COL.mute);
+      } else {
+        dark(8, 8, 250, 22, '번아웃이 왔어요. 어떻게 쉬게 할까요?', COL.on);
+      }
+      D.vacations.forEach((v, i) => {
+        const bw = tall ? 224 : 300, bh = tall ? 52 : 70;
+        const bx = tall ? 8 : 16 + (i % 2) * 308;
+        const by = tall ? 136 + i * (bh + 6) : 152 + Math.floor(i / 2) * (bh + 8);
+        paper(bx, by, bw, bh);
+        text(v.name, bx + 8, by + 6, COL.ink);
+        text(v.desc, bx + 8, by + (tall ? 20 : 26), COL.mute);
+        text('체력 ' + v.stamina + ' 기분 ' + v.mood + (v.ability ? ' 능력+' + v.ability : ''), bx + 8, by + (tall ? 34 : 46), '#1f7a6a');
+        hit('vac_' + v.id, bx, by, bw, bh, () => {
+          R.chooseVacation(s, v.id);
+          ui.bubble = { text: v.line, week: s.week };
+          toast(v.name);
+          save();
+        });
+      });
+    }
+    // ───────── 연말 시상식과 콘서트 ─────────
+    function ceremony(tall) {
+      const W = tall ? 240 : 640, H = tall ? 420 : 360;
+      const s = st(), c = s.ceremony, n = c.awards.length;
+      if (ui.cerWeek !== c.week) { ui.cerWeek = c.week; ui.cerStep = 0; }
+      const step = Math.min(ui.cerStep || 0, n + 1);
+      const beat = Math.floor(ui.now / 280);
+      const cv = g();
+      rect(0, 0, W, H, COL.base);
+      if (tall) {
+        cv.save(); cv.beginPath(); cv.rect(0, 0, W, 180); cv.clip(); cv.translate(-40, 0); S.draw(cv, 'stage', ui.now); cv.restore();
+        S.character(cv, 150, 168 - (beat % 2) * 3, ['front', 'side', 'back', 'side'][beat % 4], beat % 4 === 3, 1);
+      } else {
+        h.bg('stage', ui.now);
+        h.who(104, 292 - (beat % 2) * 8, ['front', 'side', 'back', 'side'][beat % 4], beat % 4 === 3);
+      }
+      for (let i = 0; i < (tall ? 20 : 40); i++) rect((i * 83) % W, (i * 47 + Math.floor(ui.now / 45)) % (tall ? 180 : 270), 3, 3, ['#ffd66b', '#ff9a5c', '#5fd0bd', '#d8508f'][i % 4]);
+      const px = tall ? 8 : 192, pw = tall ? 224 : 424, py = tall ? 190 : 40, ph = tall ? 170 : 230, mx = px + pw / 2;
+      paper(px, py, pw, ph);
+      const next = () => { ui.cerStep = step + 1; };
+      if (step === 0) {
+        textC(c.year + '년차', mx, py + 16, COL.mute);
+        textC('연말 시상식', mx, py + 40, '#b8402a', tall ? undefined : h.BIG);
+        textC('올해의 후보 ' + n + '개', mx, py + (tall ? 80 : 110), COL.ink);
+        textC('두근두근...', mx, py + (tall ? 104 : 150), COL.mute);
+        button('cer_next', mx - 50, py + ph - 38, 100, 28, '입장', 'go', next);
+      } else if (step <= n) {
+        const a = c.awards[step - 1];
+        textC(step + ' / ' + n, mx, py + 12, COL.mute);
+        textC(a.name, mx, py + (tall ? 38 : 50), COL.ink);
+        textC(a.hint, mx, py + (tall ? 62 : 84), COL.mute);
+        textC(a.won ? '수상!' : '아쉽게 놓쳤어요', mx, py + (tall ? 98 : 130), a.won ? '#b8402a' : COL.mute, a.won && !tall ? h.BIG : undefined);
+        button('cer_next', mx - 50, py + ph - 38, 100, 28, step === n ? '콘서트로' : '다음', 'go', next);
+      } else {
+        textC('연말 콘서트', mx, py + 14, '#b8402a');
+        textC('수상 ' + c.wins + ' / ' + n, mx, py + (tall ? 44 : 60), COL.ink);
+        textC('팬 +' + R.fmtFans(c.fans), mx, py + (tall ? 70 : 96), COL.ink);
+        if (c.wins) textC('기분 +' + c.wins * D.awards.winMood, mx, py + (tall ? 92 : 124), '#1f7a6a');
+        textC(c.wins >= 3 ? '"올해 최고의 무대였어!"' : c.wins ? '"내년엔 더 많이 받자."' : '"내년엔 꼭 받을 거야."', mx, py + (tall ? 118 : 160), COL.mute);
+        button('cer_next', mx - 50, py + ph - 38, 100, 28, '집으로', 'go', () => {
+          R.finishCeremony(s);
+          ui.bubble = { text: c.wins ? '상 받았다! 같이 있어서 가능했어.' : '다음 해엔 더 잘할게.', week: s.week };
+          ui.cerStep = 0;
+          save();
+        });
+      }
+    }
+    return { dex, giftMenu, outing, vacation, ceremony, record, loadDex };
   };
 })();

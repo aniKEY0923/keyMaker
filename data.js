@@ -225,3 +225,14 @@ window.DATA.outing = {
     humor: { item: '웃긴 안경',     line: '써 봐. 빨리!' }
   }
 };
+
+// 번아웃 휴가 [2단계, 임시 수치]. 번아웃이 오면 쉬는 닷새를 어떻게 보낼지 고릅니다. 마지막 칸까지 이 값으로 회복합니다
+window.DATA.vacations = [
+  { id: 'home',  name: '집에서 푹 쉬기', stamina: 95, mood: 55, affinity: 0, desc: '체력을 가장 많이 채워요',   line: '이불 밖은 위험해...' },
+  { id: 'sea',   name: '바닷가 산책',   stamina: 70, mood: 95, affinity: 1, desc: '기분을 가장 많이 채워요',   line: '바다 보니까 좀 낫다.' },
+  { id: 'eat',   name: '맛집 투어',     stamina: 80, mood: 80, affinity: 0.5, desc: '체력, 기분을 고루 채워요', line: '다 먹고 나서 생각할래.' },
+  { id: 'study', name: '몰래 연습하기', stamina: 60, mood: 60, affinity: 0, ability: 2, desc: '덜 쉬는 대신 가장 높은 능력이 올라요', line: '쉬는 거 맞아. 연습이 취미니까.' }
+];
+
+// 연말 시상식과 콘서트 [2단계, 임시 수치]. 12월 31일이 든 주가 시작될 때
+window.DATA.awards = { grandRank: 3, fansGain: 150000, abilityMin: 35, affinity: 60, concertFans: 20000, winFans: 15000, winMood: 5 };
