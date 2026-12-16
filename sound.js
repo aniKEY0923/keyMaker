@@ -72,6 +72,12 @@
     },
     fail() { tone(N.E4, 0, 0.14, 'square', 0.1); tone(N.C4, 0.15, 0.3, 'square', 0.1, N.G3); },
     down() { seq([[N.G4, 0.16], [N.E4, 0.16], [N.C4, 0.34]], 'triangle', 0.22); },
+    // 주 결과에서 능력 막대가 찰 때. i 번째 줄일수록 음이 높아집니다
+    rise(i) {
+      const f = [N.C5, N.D5, N.E5, N.G5, N.A5, N.C6][(i || 0) % 6];
+      tone(f, 0, 0.1, 'square', 0.07, f * 1.5);
+      tone(f * 2, 0.07, 0.06, 'triangle', 0.1);
+    },
     result() { seq([[N.C5, 0.08], [N.E5, 0.08], [N.G5, 0.08], [N.C6, 0.22]], 'triangle', 0.2); },
     award() {
       seq([[N.C5, 0.07], [N.C5, 0.07], [N.C5, 0.07], [N.F5, 0.3]], 'square', 0.11, 0.02);
@@ -84,6 +90,22 @@
     },
     birthday() { seq([[N.G5, 0.1], [N.G5, 0.1], [N.A5, 0.18], [N.G5, 0.18], [N.C6, 0.18], [N.B5, 0.3]], 'triangle', 0.2, 0.02); },
     gift() { seq([[N.C6, 0.06], [N.E6, 0.06], [N.G6, 0.14]], 'triangle', 0.18); },
+    // ── 버튼 행동 ──
+    praise() {   // 칭찬: 반짝이며 올라가는 소리
+      seq([[N.G5, 0.05], [N.C6, 0.05], [N.E6, 0.05], [N.G6, 0.14]], 'triangle', 0.17);
+      tone(N.C6 * 2, 0.2, 0.12, 'square', 0.04);
+    },
+    present() { seq([[N.E5, 0.07], [N.G5, 0.07], [N.C6, 0.07], [N.E6, 0.22]], 'square', 0.09); },   // 선물 건네기
+    // ── 한 주 구경의 몸짓 ──
+    ok() { tone(N.C6, 0, 0.05, 'square', 0.07); tone(N.G6, 0.05, 0.09, 'triangle', 0.12); },   // 박자 O
+    ng() { tone(N.D4, 0, 0.08, 'square', 0.08); tone(N.G3 * 0.9, 0.08, 0.14, 'square', 0.07); },   // 박자 X
+    blip() {     // 떠들기: 높낮이가 조금씩 다른 짧은 소리 셋
+      for (let i = 0; i < 3; i++) tone(620 + Math.random() * 360, i * 0.07, 0.04, 'square', 0.05);
+    },
+    scribble() { for (let i = 0; i < 4; i++) noise(i * 0.07, 0.045, 0.07, 5000); },   // 메모
+    note() { tone(N.E5, 0, 0.12, 'triangle', 0.15); tone(N.A5, 0.13, 0.18, 'triangle', 0.15); },   // 노래
+    shutter() { noise(0, 0.03, 0.18, 7000); noise(0.05, 0.06, 0.1, 2500); },   // 사진
+    splash() { noise(0, 0.12, 0.08, 1200); noise(0.1, 0.1, 0.05, 2000); },     // 물, 요리
     ending() {
       seq([[N.G4, 0.14], [N.C5, 0.14], [N.E5, 0.14], [N.G5, 0.28], [N.E5, 0.14], [N.G5, 0.14], [N.C6, 0.6]], 'triangle', 0.2);
       seq([[N.C4, 0.56], [N.G4, 0.42], [N.C5, 0.6]], 'square', 0.05);
@@ -91,9 +113,9 @@
   };
 
   window.Sfx = {
-    play(name) {
+    play(name, arg) {
       if (!on || !ctx || ctx.state !== 'running' || !SOUNDS[name]) return;
-      try { SOUNDS[name](); } catch (e) {}
+      try { SOUNDS[name](arg); } catch (e) {}
     },
     get on() { return on; },
     toggle() {

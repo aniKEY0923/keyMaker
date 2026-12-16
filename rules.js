@@ -11,6 +11,9 @@
   const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
   const round2 = v => Math.round(v * 100) / 100;
   const abName = id => D.abilities.find(a => a.id === id).name;
+  // 화면에는 능력을 10배(0 ~ 1000) 정수로 보여 줍니다. 속값은 0 ~ 100 그대로
+  const abShow = v => Math.floor(v * 10 + 1e-6);
+  const gainShow = v => Math.round(v * 10);
   const emptyPlan = () => new Array(R.slots).fill(null);
 
   let rng = Math.random;
@@ -61,7 +64,7 @@
     if (x.ability) state.stats[x.ability] = round2(Math.min(R.abilityMax, state.stats[x.ability] + D.giftAbilityUp));
     let effect = '기분 ' + (x.mood > 0 ? '+' : '') + x.mood;
     if (x.stamina) effect += ', 체력 +' + x.stamina;
-    if (x.ability) effect += ', ' + abName(x.ability) + ' +' + D.giftAbilityUp;
+    if (x.ability) effect += ', ' + abName(x.ability) + ' +' + gainShow(D.giftAbilityUp);
     return { line: x.line, effect };
   }
 
@@ -118,7 +121,7 @@
     const u = SCHED[id].unlock;
     if (!u) return '';
     if (u.fans != null) return '팬 ' + fmtFans(u.fans) + '이면 열려요';
-    return abName(u.ability) + ' ' + u.value + '이면 열려요';
+    return abName(u.ability) + ' ' + abShow(u.value) + '이면 열려요';
   }
 
   function fmtFans(n) {
@@ -263,7 +266,9 @@
         res.fans = Math.round(s.fans * R.fanScale * T.starFans[res.stars - 1] * factor / 100) * 100;
         state.fans += res.fans;
       }
-      const dMood = s.mood + (res.stars === 1 ? T.star1Mood : res.stars === 3 ? T.star3Mood : 0);
+      // 쇼핑처럼 운이 따르는 일상: 마음에 드는 걸 사 오면 기분이 더 오릅니다
+      if (s.luck) res.lucky = rng() < s.luck.chance;
+      const dMood = s.mood + (res.stars === 1 ? T.star1Mood : res.stars === 3 ? T.star3Mood : 0) + (res.lucky ? s.luck.mood : 0);
       state.stamina = clamp(state.stamina + s.stamina, 0, 100);
       state.mood = clamp(state.mood + dMood, 0, 100);
 
@@ -384,7 +389,7 @@
     const awards = [
       { name: '올해의 가수상', won: !!best && best <= A.grandRank, hint: best ? '컴백 최고 ' + best + '위' : '올해 컴백이 없었어요' },
       { name: '인기상', won: gain >= A.fansGain, hint: '올해 팬 +' + fmtFans(Math.max(0, gain)) },
-      { name: abName(top) + '상', won: state.stats[top] >= A.abilityMin, hint: abName(top) + ' ' + Math.floor(state.stats[top]) },
+      { name: abName(top) + '상', won: state.stats[top] >= A.abilityMin, hint: abName(top) + ' ' + abShow(state.stats[top]) },
       { name: '베스트 파트너상', won: affinityOf(state) >= A.affinity, hint: '친밀도 ' + Math.floor(affinityOf(state)) }
     ];
     const wins = awards.filter(a => a.won).length;
@@ -442,7 +447,7 @@
   window.Rules = {
     AB, gainOf, applyTrait, giveGift, chooseVacation, makeCeremony, finishCeremony, tryOuting, takeOuting, SCHED, ENDING, CONCEPTS,
     setRng: f => { rng = f; },
-    abName, fmtFans, dateLabel, weekHas, newState, isUnlocked, lockText, canStart, praise,
+    abName, abShow, gainShow, fmtFans, dateLabel, weekHas, newState, isUnlocked, lockText, canStart, praise,
     startMonth, peekSlot, playSlot, finishMonth, afterResult, eligibleConcepts, pickList,
     stageScore, rankOf, doComeback, nextMonth, isBirthday, celebrate, affinityOf, giftReady, takeGift, fillLast, rankedAbilities, judge, endingTexts
   };

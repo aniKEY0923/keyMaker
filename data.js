@@ -1,4 +1,4 @@
-// ㅁㅁ키우기 시제품: 수치와 글은 모두 이 파일에 모읍니다.
+﻿// ㅁㅁ키우기 시제품: 수치와 글은 모두 이 파일에 모읍니다.
 // [기획]  기획메모 9차에 적힌 값
 // [임시]  기획에 숫자나 글이 없어 임시로 정한 값 (기획_질문.md 참고)
 
@@ -103,13 +103,44 @@ window.DATA = {
     { id: 'concert', tab: 'act', act: true, name: '단독 콘서트', short: '콘서트', place: 'concert', points: { perf: 2, soc: 1, scary: 1 }, stamina: -22, mood: 6, fans: 20000, unlock: { fans: 300000 } },
 
     { id: 'walk',    tab: 'daily', name: '산책',      short: '산책',    place: 'park',    points: { myst: 2, scary: 1 }, stamina: 10, mood: 8, lines: ['바람이 좋다.', '조금 멀리 걸었어.'] },
-    { id: 'bath',    tab: 'daily', name: '목욕',      short: '목욕',    place: 'bath',    points: { cute: 3 },           stamina: 12, mood: 8, lines: ['뽀송뽀송해.', '거품 가득!'] },
+    // [사용자 12/17] 목욕 → 자기관리(가칭): 목욕, 머리 다듬기, 꾸미기를 묶음. id 는 저장 호환을 위해 bath 그대로
+    { id: 'bath',    tab: 'daily', name: '자기관리',  short: '자기관리',   place: 'bath',    points: { cute: 3 },           stamina: 12, mood: 8, lines: ['뽀송뽀송해.', '오늘 좀 멋진 듯?'] },
     { id: 'exhibit', tab: 'daily', name: '전시 관람', short: '전시',    place: 'gallery', points: { scary: 2, myst: 1 }, stamina: 6,  mood: 7, lines: ['저 그림, 오래 남아.', '영감을 얻었어.'] },
     { id: 'netflix', tab: 'daily', name: '넷플릭스',  short: '넷플',    place: 'home',    points: { humor: 2, scary: 1 }, stamina: 8, mood: 9, lines: ['한 편만 더...', '이거 너무 웃겨.'] },
     { id: 'cook',    tab: 'daily', name: '요리',      short: '요리',    place: 'kitchen', points: { soc: 2, humor: 1 },  stamina: 6,  mood: 9, lines: ['맛있게 됐다!', '다음엔 나눠 먹자.'] },
     { id: 'garden',  tab: 'daily', name: '가드닝',    short: '가드닝',  place: 'garden',  points: { cute: 2, soc: 1 },   stamina: 10, mood: 9, lines: ['새 잎이 났어.', '쑥쑥 자라라.'] },
+    // [사용자 12/17] 쇼핑. 다녀와서 마음에 드는 걸 샀으면(luck) 기분이 더 오릅니다. 수치는 [임시]
+    { id: 'shop',    tab: 'daily', name: '쇼핑',      short: '쇼핑',    place: 'shop',    points: { cute: 1, scary: 1, soc: 1 }, stamina: 2, mood: 5,
+      lines: ['오늘은 그냥 그러네.', '구경만 하고 왔어.'],
+      luck: { chance: 0.5, mood: 8, lines: ['맘에 드는 걸 샀어!', '이거 완전 내 스타일이야!'] } },
     { id: 'sleep',   tab: 'daily', name: '푹 자기',   short: '취침', place: 'bed',     points: {},                    stamina: 35, mood: 4, lines: ['잘 잤다.', '쿨... 쿨...'] }
   ],
+
+  // [사용자 12/17] 한 주 구경에서 하루 동안 하는 세 박자: [몸짓, 잘됐을 때 말, 안됐을 때 말]. 글과 몸짓은 [임시]
+  // 작업과 활동은 그날 결과(별)에 맞춰 박자마다 O, X 가 정해집니다. 대성공 OOO, 성공 O 둘 X 하나, 실패 O 하나 이하.
+  // 일상은 모두 O. 쇼핑의 마지막 박자만 '마음에 드는 걸 샀는지'로 O, X. 안됐을 때 말이 없으면 잘됐을 때 말을 씁니다
+  // 몸짓: talk 떠들기, laugh 웃기, memo 메모, think 생각, sing 노래, dance 춤, sweat 땀, cheer 환호, pose 포즈,
+  //       walk 걷기, look 둘러보기(뒤돌기), tv 화면 보기, cook 요리, eat 먹기, water 물 주기, bath 씻기, comb 머리 다듬기, mirror 거울 보며 꾸미기, sleep 자기
+  beats: {
+    dance:   [['dance', '하나, 둘, 셋, 넷!', '어? 박자 놓쳤다'], ['sweat', '이 동작 됐다!', '헉... 헉...'], ['dance', '완벽해!', '또 틀렸어...']],
+    vocal:   [['sing', '아~ 아~ 좋아!', '삑사리...'], ['think', '음정 잡았다!', '음정이 좀...'], ['sing', '라라라~', '목이 잠겼어']],
+    lyrics:  [['think', '떠올랐다!', '음...'], ['memo', '끄적끄적', '지우고 또 지우고'], ['think', '이 단어 좋다!', '막혔어...']],
+    meeting: [['talk', '그러니까~', '어... 그게...'], ['memo', '적어 둘게.', '뭐였더라?'], ['talk', '이건 어때?', '다들 조용하네']],
+    music:   [['think', '떨리지만 괜찮아', '너무 떨려...'], ['dance', '랄라~', '안무 꼬였다!'], ['pose', '브이!', '카메라 어디지?']],
+    variety: [['talk', '안녕하세요!', '어... 안녕하세요'], ['laugh', 'ㅋㅋㅋㅋ', '(정적)'], ['talk', '그게 말이죠~', '말이 꼬였다']],
+    radio:   [['talk', '여러분 안녕~', '목소리가 떨려'], ['memo', '사연 읽는 중', '글자가 안 보여'], ['laugh', '하하하!', '방송 사고...?']],
+    photo:   [['pose', '찰칵!', '눈 감았다!'], ['pose', '이 각도?', '표정이 굳었어'], ['pose', '찰칵!', '한 번만 더요...']],
+    drama:   [['memo', '대본 다 외웠어', '대사가 기억 안 나'], ['talk', '"그럴 리 없어!"', 'NG!'], ['think', '컷! 좋았어', '다시 갈게요...']],
+    concert: [['cheer', '다들 안녕!', '마이크가...?'], ['dance', '소리 질러!', '인이어가...'], ['sing', '같이 불러 줘!', '음이 나갔다']],
+    walk:    [['walk', ''], ['look', '저 구름 봐.'], ['walk', '']],
+    bath:    [['bath', '첨벙첨벙~'], ['comb', '머리 좀 다듬고...'], ['mirror', '오늘 괜찮은데?']],
+    exhibit: [['look', '오...'], ['memo', '기억해 둬야지.'], ['look', '이 색 좋다.']],
+    netflix: [['tv', ''], ['laugh', 'ㅋㅋㅋ'], ['tv', '다음 화...']],
+    cook:    [['cook', '썰고...'], ['cook', '보글보글'], ['eat', '냠!']],
+    garden:  [['water', '물 주기'], ['look', '싹이 났네!'], ['water', '쑥쑥 자라라~']],
+    shop:    [['look', '이거 어때?'], ['walk', ''], ['think', '이거 살래!', '살까 말까...']],
+    sleep:   [['sleep', 'Zzz...'], ['sleep', ''], ['sleep', '쿨...']]
+  },
 
   // [임시] 작업의 실패, 성공, 대성공 대사 (성공은 스케줄의 lines)
   workFail:  ['으, 자꾸 틀려...', '오늘은 영 안 풀리네.'],
@@ -128,7 +159,7 @@ window.DATA = {
   places: {   // 장면 이름 (그림은 scenes.js)
     home: '집', practice: '연습실', studio: '작업실', stage: '음악방송 무대', concert: '콘서트장',
     variety: '예능 스튜디오', radio: '라디오 부스', photo: '촬영장', park: '공원', gallery: '전시장',
-    bath: '욕실', kitchen: '부엌', garden: '마당', bed: '침실'
+    bath: '욕실', kitchen: '부엌', garden: '마당', bed: '침실', shop: '옷 가게'
   },
 
   comeback: {

@@ -1,4 +1,4 @@
-// 도감, 선물, 외출 선물 화면. 가로(320 x 180)와 폰 세로(240 x 420)를 함께 그립니다
+﻿// 도감, 선물, 외출 선물 화면. 가로(320 x 180)와 폰 세로(240 x 420)를 함께 그립니다
 (function () {
   // 도감 기록은 게임 저장과 따로 남깁니다. 후속작 KEY:VERSE 가 이 기록을 읽을 예정입니다
   const DEX_KEY = 'keymaker-dex-v1';
@@ -34,12 +34,13 @@
       S.draw(c, 'home', ui.now);
       c.restore();
       S.character(c, 120, 78 - Math.floor(ui.now / 600) % 2, 'front', false, 1);
+      h.trim(0, 80, 240);
     }
 
     function dex(tall) {
       const W = tall ? 240 : 640, H = tall ? 420 : 360;
       const have = loadDex();
-      rect(0, 0, W, H, COL.base);
+      h.backdrop(0, 0, W, H);
       const n = D.endings.filter(e => have[e.id]).length;
       dark(8, 8, tall ? 110 : 130, 22, '도감 ' + n + ' / ' + D.endings.length);
       button('dexBack', W - (tall ? 70 : 100), 8, tall ? 62 : 92, tall ? 20 : 24, '닫기', 'go', () => { ui.screen = 'title'; });
@@ -66,6 +67,7 @@
       const s = st();
       if (!canGive()) return toast('선물은 일주일에 한 번');
       const r = R.giveGift(s, item.id);
+      if (window.Sfx) window.Sfx.play('present');
       ui.showGift = false;
       ui.bubble = { text: r.line, week: s.week };
       toast(r.effect);
@@ -75,7 +77,7 @@
     function giftMenu(tall) {
       const W = tall ? 240 : 640, H = tall ? 420 : 360;
       const s = st();
-      rect(0, 0, W, H, COL.base);
+      h.backdrop(0, 0, W, H);
       band(tall);
       dark(8, 8, 70, 22, '선물');
       button('giftClose', W - (tall ? 76 : 100), 8, tall ? 72 : 92, tall ? 20 : 24, '닫기', 'go', () => { ui.showGift = false; });
@@ -116,7 +118,7 @@
       const c = g();
       if (tall) {
         c.save(); c.beginPath(); c.rect(0, 0, W, 180); c.clip(); c.translate(-40, 0); S.draw(c, 'home', ui.now); c.restore();
-        rect(0, 180, W, 240, COL.base);
+        h.backdrop(0, 180, W, 240); h.trim(0, 178, W);
         for (let i = 0; i < 24; i++) rect((i * 83) % W, (i * 47 + Math.floor(ui.now / 50)) % 120, 3, 3, ['#ff9ac0', '#ffd66b'][i % 2]);
         paper(mid - 110, 8, 220, 46);
         textC('다녀왔어! ...아, 맞다!', mid, 15, COL.mute);
@@ -143,6 +145,7 @@
 
       function take() {
         R.takeOuting(s);
+        if (window.Sfx) window.Sfx.play('present');
         ui.bubble = { text: '마음에 들었으면 좋겠다.', week: s.week };
         toast(gift.item + '을(를) 받았어요');
         save();
@@ -152,7 +155,7 @@
     function vacation(tall) {
       const W = tall ? 240 : 640, H = tall ? 420 : 360;
       const s = st();
-      rect(0, 0, W, H, COL.base);
+      h.backdrop(0, 0, W, H);
       band(tall);
       if (tall) {
         paper(8, 88, 224, 40);
@@ -168,9 +171,10 @@
         paper(bx, by, bw, bh);
         text(v.name, bx + 8, by + 6, COL.ink);
         text(v.desc, bx + 8, by + (tall ? 20 : 26), COL.mute);
-        text('체력 ' + v.stamina + ' 기분 ' + v.mood + (v.ability ? ' 능력+' + v.ability : ''), bx + 8, by + (tall ? 34 : 46), '#1f7a6a');
+        text('체력 ' + v.stamina + ' 기분 ' + v.mood + (v.ability ? ' 능력+' + R.gainShow(v.ability) : ''), bx + 8, by + (tall ? 34 : 46), '#1f7a6a');
         hit('vac_' + v.id, bx, by, bw, bh, () => {
           R.chooseVacation(s, v.id);
+          if (window.Sfx) window.Sfx.play('good');
           ui.bubble = { text: v.line, week: s.week };
           toast(v.name);
           save();
@@ -185,7 +189,7 @@
       const step = Math.min(ui.cerStep || 0, n + 1);
       const beat = Math.floor(ui.now / 280);
       const cv = g();
-      rect(0, 0, W, H, COL.base);
+      h.backdrop(0, 0, W, H);
       if (tall) {
         cv.save(); cv.beginPath(); cv.rect(0, 0, W, 180); cv.clip(); cv.translate(-40, 0); S.draw(cv, 'stage', ui.now); cv.restore();
         S.character(cv, 150, 168 - (beat % 2) * 3, ['front', 'side', 'back', 'side'][beat % 4], beat % 4 === 3, 1);
@@ -224,6 +228,6 @@
         });
       }
     }
-    return { dex, giftMenu, outing, vacation, ceremony, record, loadDex };
+    return { dex, giftMenu, canGive, outing, vacation, ceremony, record, loadDex };
   };
 })();

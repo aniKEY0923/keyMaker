@@ -98,12 +98,92 @@
     rect(x + 1, y, w - 2, 1, line); rect(x + 1, y + h - 1, w - 2, 1, line);
     rect(x, y + 1, 1, h - 2, line); rect(x + w - 1, y + 1, 1, h - 2, line);
   }
+  // ───────── 꾸밈 (2026-12-17) ─────────
+  // 바탕의 마름모 점 무늬, 창 모서리 금장식, 띠 아래 금줄, 작은 그림 아이콘
+  const DECO = {
+    gold: '#e8b84a', goldHi: '#fff0b8', goldLo: '#8a5a1c',
+    dot: '#211c52', star: '#5a54b0', pink: '#ff9ac0', tan: '#e6d6b4'
+  };
+  function diamond(cx, cy, r, c) {
+    for (let i = -r; i <= r; i++) { const k = r - Math.abs(i); rect(cx - k, cy + i, k * 2 + 1, 1, c); }
+  }
+  // 남색 바탕 + 마름모 점 + 가끔 반짝이는 별
+  function backdrop(x, y, w, h) {
+    rect(x, y, w, h, COL.base);
+    for (let r = 0, yy = y + 6; yy < y + h; r++, yy += 12) {
+      for (let xx = x + (r % 2 ? 12 : 4); xx < x + w; xx += 16) rect(xx, yy, 2, 2, DECO.dot);
+    }
+    for (let i = 0; i < Math.max(4, Math.round(w * h / 9000)); i++) {
+      const sx = x + (i * 137 + 23) % w, sy = y + (i * 89 + 41) % h;
+      const on = Math.sin(ui.now / 700 + i * 1.7);
+      if (on < 0.2) continue;
+      rect(sx, sy, 1, 1, DECO.star);
+      if (on > 0.75) { rect(sx - 1, sy, 3, 1, DECO.star); rect(sx, sy - 1, 1, 3, DECO.star); }
+    }
+  }
+  // 금줄: 장면 띠와 아래 칸 사이. 높이 4 + 그림자 2
+  function trim(x, y, w) {
+    rect(x, y, w, 4, DECO.goldLo);
+    rect(x, y + 1, w, 2, DECO.gold);
+    rect(x, y + 1, w, 1, DECO.goldHi);
+    rect(x, y + 4, w, 2, 'rgba(0,0,0,.35)');
+    for (let sx = x + 40; sx < x + w; sx += 80) { diamond(sx, y + 2, 3, DECO.goldLo); diamond(sx, y + 2, 2, DECO.gold); rect(sx, y + 1, 1, 1, DECO.goldHi); }
+  }
+  // 남색 창 네 모서리의 금색 꺾쇠
+  function corners(x, y, w, h, n) {
+    const c = DECO.gold;
+    rect(x + 3, y + 3, n, 1, c); rect(x + 3, y + 3, 1, n, c);
+    rect(x + w - 3 - n, y + 3, n, 1, c); rect(x + w - 4, y + 3, 1, n, c);
+    rect(x + 3, y + h - 4, n, 1, c); rect(x + 3, y + h - 3 - n, 1, n, c);
+    rect(x + w - 3 - n, y + h - 4, n, 1, c); rect(x + w - 4, y + h - 3 - n, 1, n, c);
+  }
+  // 작은 그림(1칸 = 화면 2px). 테두리 대신 오른쪽 아래에 그림자
+  const ICONS = {
+    bolt:  ['..XXX', '.XXX.', 'XXXXX', '..XX.', '.XX..', '.X...'],
+    heart: ['.X.X.', 'XXXXX', 'XXXXX', '.XXX.', '..X..'],
+    star:  ['..X..', '.XXX.', 'XXXXX', '.XXX.', '.X.X.'],
+    gem:   ['.XXX.', 'XXXXX', '.XXX.', '..X..']
+  };
+  // k: 배율(기본 2 = 글씨 높이와 비슷)
+  function icon(name, x, y, c, k = 2) {
+    const m = ICONS[name];
+    for (const [dx, col] of [[1, UIC.line], [0, c]]) {
+      m.forEach((row, j) => { for (let i = 0; i < row.length; i++) if (row[i] === 'X') rect(x + i * k + dx, y + j * k + dx, k, k, col); });
+    }
+    rect(x + k, y + k, Math.max(1, k - 1), Math.max(1, k - 1), 'rgba(255,255,255,.7)');
+  }
+
+  // 타이틀 글자: 금색 그림자를 겹치고 양옆에 마름모, 위아래로 반짝이는 별
+  function logo(cx, y, w) {
+    const t = C.gameTitle, half = Math.ceil(width(t, BIG) / 2);
+    textC(t, cx + 2, y + 2, UIC.line, BIG);
+    textC(t, cx + 1, y + 1, DECO.goldLo, BIG);
+    textC(t, cx, y, COL.on, BIG);
+    for (const s of [-1, 1]) {
+      diamond(cx + s * (half + 18), y + 11, 4, DECO.goldLo); diamond(cx + s * (half + 18), y + 11, 3, DECO.gold); rect(cx + s * (half + 18), y + 9, 1, 1, DECO.goldHi);
+      diamond(cx + s * (half + 32), y + 11, 2, DECO.gold);
+    }
+    for (let i = 0; i < 6; i++) {
+      const on = Math.sin(ui.now / 400 + i * 2.1);
+      if (on < 0) continue;
+      const sx = cx - w / 2 + 16 + (i * 97) % (w - 32), sy = y + (i % 2 ? -8 : 30);
+      rect(sx, sy, 1, 1, DECO.goldHi);
+      if (on > 0.6) { rect(sx - 2, sy, 5, 1, DECO.goldHi); rect(sx, sy - 2, 1, 5, DECO.goldHi); }
+    }
+  }
+
   function dark(x, y, w, h, label, c) {
     rect(x + 1, y + h, w - 1, 2, UIC.drop);
     box(x, y, w, h, COL.dark, UIC.line);
     frame(x + 1, y + 1, w - 2, h - 2, UIC.rim);
     rect(x + 2, y + 1, w - 4, 1, UIC.rimHi);
-    if (label) textC(label, x + w / 2, y + Math.floor((h - 10) / 2), c || COL.paper);
+    if (w >= 40 && h >= 16) corners(x, y, w, h, h >= 30 ? 5 : 3);
+    if (label) {
+      const ty = y + Math.floor((h - 10) / 2);
+      textC(label, x + w / 2, ty, c || COL.paper);
+      const half = Math.ceil(width(label) / 2);
+      if (w - half * 2 > 40) { diamond(Math.round(x + w / 2 - half - 9), y + Math.floor(h / 2), 2, DECO.gold); diamond(Math.round(x + w / 2 + half + 8), y + Math.floor(h / 2), 2, DECO.gold); }
+    }
   }
   function paper(x, y, w, h, fill) {
     rect(x + 1, y + h, w - 1, 2, UIC.drop);
@@ -111,6 +191,12 @@
     rect(x + 1, y + 1, w - 2, 1, UIC.hi);
     rect(x + 1, y + 2, 1, h - 4, UIC.hi);
     if (h >= 12) rect(x + 1, y + h - 3, w - 2, 2, UIC.lo);
+    // 큰 종이 창은 편지지처럼 안쪽 점선 테두리와 모서리 분홍 마름모
+    if (w >= 120 && h >= 60 && (!fill || fill === COL.paper)) {
+      for (let i = x + 6; i < x + w - 6; i += 4) { rect(i, y + 4, 2, 1, DECO.tan); rect(i, y + h - 6, 2, 1, DECO.tan); }
+      for (let j = y + 6; j < y + h - 6; j += 4) { rect(x + 4, j, 1, 2, DECO.tan); rect(x + w - 5, j, 1, 2, DECO.tan); }
+      for (const [cx, cy] of [[x + 4, y + 4], [x + w - 5, y + 4], [x + 4, y + h - 6], [x + w - 5, y + h - 6]]) diamond(cx, cy, 2, DECO.pink);
+    }
   }
   function hit(id, x, y, w, h, fn) { ui.hits.push({ id, x, y, w, h, fn }); }
   // style: '', go, on, lk. PC 에서 마우스를 올리면 밝아지고, 누르면 2px 내려앉습니다
@@ -139,6 +225,8 @@
       rect(x + 1, y + 1, f, 1, 'rgba(255,255,255,.45)');
       rect(x + 1, y + 5, f, 1, 'rgba(0,0,0,.2)');
     }
+    // 눈금: 10 마다 아래쪽에 작은 금
+    if (w >= 60) for (let k = 1; k < 10; k++) rect(x + 1 + Math.round((w - 2) * k / 10), y + 4, 1, 2, 'rgba(0,0,0,.28)');
   }
   // ───────── 가로 화면은 640 x 360 기준 ─────────
   const WW = 640, WH = 360;
@@ -148,11 +236,12 @@
   // 위쪽 띠에 방과 키. 스케줄, 상태, 선물 화면이 같이 씁니다
   function band(kx) {
     g.save();
-    g.beginPath(); g.rect(0, 0, WW, 134); g.clip();
+    g.beginPath(); g.rect(0, 0, WW, 130); g.clip();
     g.scale(2, 2); g.translate(0, -80);
     S.draw(g, 'home', ui.now);
     g.restore();
     who(kx || 240, 128 - Math.floor(ui.now / 600) % 2 * 2);
+    trim(0, 128, WW);   // 띠 끝에 금줄. 바닥의 깔개 끝이 빨간 선처럼 보이던 것도 가립니다
   }
 
   function bubble(cx, y, t) {
@@ -164,18 +253,26 @@
     return { x, y, w, h: 24 };
   }
   function toast(msg) { ui.toast = { msg, until: ui.now + 1800 }; }
+  // 선물은 주마다 한 번. 이미 줬으면 칭찬처럼 회색 버튼이고 들어가지 않습니다
+  function openGift() {
+    if (!extra.canGive()) return toast('선물은 일주일에 한 번');
+    ui.showGift = true;
+  }
 
   function hud() {
     dark(8, 328, 282, 24);
     const low = (v, k) => v <= k ? '#ff5a4a' : null;
-    text('체력', 16, 335, COL.paper);
-    gauge(42, 338, 56, state.stamina, low(state.stamina, D.temp.lowStamina) || COL.go);
-    text(String(Math.round(state.stamina)), 102, 335, low(state.stamina, D.temp.lowStamina) || COL.mute);
-    text('기분', 128, 335, COL.paper);
-    gauge(154, 338, 56, state.mood, low(state.mood, D.temp.careMood) || COL.teal);
-    text(String(Math.round(state.mood)), 214, 335, low(state.mood, D.temp.careMood) || COL.mute);
+    icon('bolt', 14, 334, COL.go);
+    text('체력', 28, 335, COL.paper);
+    gauge(52, 338, 48, state.stamina, low(state.stamina, D.temp.lowStamina) || COL.go);
+    text(String(Math.round(state.stamina)), 104, 335, low(state.stamina, D.temp.lowStamina) || COL.mute);
+    icon('heart', 126, 335, '#ff7aa8');
+    text('기분', 140, 335, COL.paper);
+    gauge(164, 338, 48, state.mood, low(state.mood, D.temp.careMood) || COL.teal);
+    text(String(Math.round(state.mood)), 216, 335, low(state.mood, D.temp.careMood) || COL.mute);
     const f = R.fmtFans(state.fans);
     text(f, 282 - width(f), 335, COL.on);
+    icon('star', 269 - width(f), 335, COL.on);
   }
 
   const DAYS = ['월', '화', '수', '목', '금', '토', '일'];
@@ -204,9 +301,10 @@
       enterGame();
       askProfile();
     },
-    talk() { ui.bubble = { text: homeLine(), week: state.week }; },
+    talk() { ui.bubble = { text: homeLine(), week: state.week }; sfx('blip'); },
     praise() {
       if (!R.praise(state)) return toast('칭찬은 주마다 한 번');
+      sfx('praise');
       ui.bubble = { text: pick(C.lines.praised), week: state.week };
       toast('기분 +' + D.temp.praiseMood);
       save();
@@ -241,8 +339,11 @@
       ui.scene = null;
       save();
     },
-    next() { if (ui.scene.stage === 'enter') resolveScene(false); else advanceScene(); },
+    next: () => tapWatch(),
+    keep: () => resolveScene(false),
     rest: () => resolveScene(true),
+    openGift: () => openGift(),
+    canGive: () => extra.canGive(),
     skip: () => skipMonth(),
     afterResult() { R.afterResult(state); ui.pickIdx = ui.pickPage = 0; save(); },
     comeback(id) { R.doComeback(state, id); save(); },
@@ -257,7 +358,7 @@
     bg('concert', ui.now);
     const tw = Math.max(320, width(C.gameTitle, BIG) + 48);
     dark(320 - tw / 2, 40, tw, 56);
-    textC(C.gameTitle, 320, 56, COL.on, BIG);
+    logo(320, 56, tw);
     who(120, 292);
     who(520, 292, 'side', true);
     const saved = loadSave();
@@ -342,17 +443,12 @@
     const bob = Math.floor(ui.now / 600) % 2;
     who(300, 292 - bob * 2);
     const b = bubble(300, 150, ui.bubble.text);
-    hit('bubble', b.x, b.y, b.w, b.h + 8, () => { ui.bubble = { text: homeLine(), week: state.week }; });
+    hit('bubble', b.x, b.y, b.w, b.h + 8, act.talk);
     hud();
     button('plan', 300, 328, 100, 24, '스케줄', 'go', openPlan);
     button('status', 408, 328, 64, 24, '상태', '', () => { ui.showStatus = true; });
-    button('gifts', 478, 328, 64, 24, '선물', '', () => { ui.showGift = true; });
-    button('praise', 548, 328, 84, 24, '칭찬', state.praised ? 'lk' : '', () => {
-      if (!R.praise(state)) return toast('칭찬은 주마다 한 번');
-      ui.bubble = { text: pick(C.lines.praised), week: state.week };
-      toast('기분 +' + D.temp.praiseMood);
-      save();
-    });
+    button('gifts', 478, 328, 64, 24, '선물', extra.canGive() ? '' : 'lk', openGift);
+    button('praise', 548, 328, 84, 24, '칭찬', state.praised ? 'lk' : '', act.praise);
   }
 
   // 생일 축하. 게임을 시작하는 날이기도 합니다
@@ -421,17 +517,17 @@
     if (!id) return ['스케줄을 누르면 고른 날에 들어가요.', '남은 날은 채우기로 한 번에 넣어요.'];
     const s = R.SCHED[id];
     const name = (s.broadcast ? '방송 출연: ' : '') + s.name;
-    const gains = Object.keys(s.points).map(k => R.abName(k) + '+' + (Math.round(R.gainOf(state, k, s.points[k]) * 100) / 100));
+    const gains = Object.keys(s.points).map(k => R.abName(k) + '+' + R.gainShow(R.gainOf(state, k, s.points[k])));
     const sign = v => (v > 0 ? '+' : '') + v;
     return [
       name + '   체력 ' + sign(s.stamina) + ', 기분 ' + sign(s.mood) + (s.fans ? ', 팬 증가' : ''),
       gains.length ? gains.join('  ') : '능력은 오르지 않아요'
-    ];
+    ].concat(s.luck ? ['마음에 드는 걸 사 오면 기분 +' + s.luck.mood + ' 더'] : []);
   }
 
   function drawPlan() {
     if (tall) return phone.plan();
-    rect(0, 0, WW, WH, COL.base);
+    backdrop(0, 0, WW, WH);
     band(200);
     button('back', 8, 8, 84, 22, '< 집으로', '', () => { ui.showPlan = false; });
     dark(8, 36, 84, 22, R.dateLabel(state.week).mon + '월 ' + R.dateLabel(state.week).week + '주');
@@ -452,10 +548,13 @@
     // 갈래마다 한 줄. 어느 스케줄이든 한 번 누르면 들어갑니다
     D.tabs.forEach((t, row) => {
       const y = 184 + row * 44;
-      text(t.name, 10, y + 8, COL.paper);
-      D.schedules.filter(s => s.tab === t.id).forEach((s, i) => {
+      diamond(13, y + 13, 2, DECO.gold);
+      text(t.name, 20, y + 8, COL.on);
+      const list = D.schedules.filter(s => s.tab === t.id);
+      const step = list.length > 7 ? 72 : 80;   // 여덟 개면 조금 좁혀 한 줄에
+      list.forEach((s, i) => {
         const open = R.isUnlocked(state, s.id);
-        button('s_' + s.id, 60 + i * 80, y, 74, 26, s.short, !open ? 'lk' : ui.preview === s.id ? 'on' : '', () => chooseSchedule(s.id));
+        button('s_' + s.id, 60 + i * step, y, step - 6, 26, s.short, !open ? 'lk' : ui.preview === s.id ? 'on' : '', () => chooseSchedule(s.id));
       });
     });
     hud();
@@ -480,8 +579,9 @@
   }
 
   // ───────── 한 달 구경 ─────────
-  // 왼쪽에서 걸어 들어와(ENTER) 스케줄을 하고(ACT) 오른쪽으로 걸어 나갑니다(EXIT)
-  const ENTER_MS = 900, CARE_MS = 3200, ACT_MS = 1500, EXIT_MS = 900, STEP_MS = 110;
+  // 왼쪽에서 걸어 들어와(ENTER) 스케줄을 하고(DO: 몸짓 세 박자) 결과를 보이고(ACT) 오른쪽으로 걸어 나갑니다(EXIT)
+  // 쉬어도 되냐고 묻는 날은 답할 때까지 기다립니다
+  const ENTER_MS = 900, BEAT_MS = 850, ACT_MS = 1500, EXIT_MS = 900, STEP_MS = 110;
 
   function newScene() {
     const next = R.peekSlot(state);
@@ -491,9 +591,11 @@
   function resolveScene(rest) {
     const sc = ui.scene;
     sc.res = R.playSlot(state, rest);
-    sc.stage = 'act';
     sc.t = 0;
     const res = sc.res;
+    // 스케줄을 하는 날은 몸짓 세 박자를 먼저 보여 주고, 쉬는 날(앓음, 번아웃)은 바로 결과
+    if (res.kind === 'sched') { sc.stage = 'do'; sc.beats = D.beats[res.id] || [['talk', '']]; sc.lastBeat = -1; sc.lastMark = -1; sc.marks = beatMarks(res, sc.beats.length); }
+    else sc.stage = 'act';
     if (res.kind === 'sick') sc.line = C.lines.sick;
     else if (res.kind === 'burnout') sc.line = C.lines.burnout;
     else if (res.rested) sc.line = C.lines.rest;
@@ -502,13 +604,38 @@
     else if (res.stars && D.actLines[res.id]) sc.line = D.actLines[res.id][res.stars - 1];
     else if (res.stars === 1) sc.line = pick(D.workFail);
     else if (res.stars === 3) sc.line = pick(D.workGreat);
+    else if (res.lucky) sc.line = pick(R.SCHED[res.id].luck.lines);
     else sc.line = pick(R.SCHED[res.id].lines);
-    // 쓰러지는 날만 울리고, 쉬는 날(kind sick, burnout)은 조용히
+    if (sc.stage === 'act') resultSound(res);
+    save();
+  }
+  // 몸짓이 끝나고 결과(별, 대사, 오른 능력)를 보여 줄 때
+  function toAct() {
+    const sc = ui.scene;
+    sc.stage = 'act'; sc.t = 0;
+    resultSound(sc.res);
+  }
+  // 쓰러지는 날만 울리고, 쉬는 날(kind sick, burnout)은 조용히
+  function resultSound(res) {
     if (res.events.includes('burnout') || res.events.includes('sick')) sfx('down');
     else if (res.kind !== 'sched') { /* 쉬는 날 */ }
     else if (res.stars) sfx(['fail', 'good', 'great'][res.stars - 1]);
+    else if (res.lucky) sfx('good');
     else if (!res.rested) sfx('daily');
-    save();
+  }
+  // 몸짓 박자가 바뀔 때의 소리
+  const BEAT_SFX = { talk: 'blip', laugh: 'blip', cheer: 'blip', memo: 'scribble', sing: 'note', pose: 'shutter', cook: 'splash', water: 'splash', bath: 'splash', comb: 'scribble', mirror: 'ok', dance: 'step', sweat: 'step', eat: 'blip' };
+
+  // 구경 화면 아무 데나 누르기: 다음으로. 들어오는 중이나 몸짓 중이면 바로 결과로.
+  // 쉬어도 되냐고 묻는 중에는 답을 기다립니다
+  function tapWatch() {
+    const sc = ui.scene;
+    if (sc.stage === 'enter') {
+      if (sc.next.care) return toast('쉬게 할지 골라 주세요');
+      resolveScene(false);
+      if (sc.stage === 'do') toAct();
+    } else if (sc.stage === 'do') toAct();
+    else advanceScene();
   }
 
   function advanceScene() {
@@ -521,7 +648,7 @@
 
   function skipMonth() {
     if (ui.scene.stage === 'enter') {
-      if (ui.scene.next.care) return toast('말풍선에 답해 주세요');
+      if (ui.scene.next.care) return toast('쉬게 할지 골라 주세요');
       resolveScene(false);
     }
     // 돌볼 일이 있는 주에서는 멈춥니다
@@ -538,7 +665,7 @@
   function vacationPending() {
     if (!state || !state.vacation || !state.vacation.pending || state.phase === 'ending') return false;
     const sc = ui.scene;
-    return !(state.phase === 'watch' && sc && sc.stage === 'act' && sc.t < ACT_MS);
+    return !(state.phase === 'watch' && sc && (sc.stage === 'do' || (sc.stage === 'act' && sc.t < ACT_MS)));
   }
 
   function updateScene(dt) {
@@ -547,10 +674,119 @@
     if (!sc) return;
     sc.t += dt;
     if (vacationPending()) return;
-    if (sc.stage === 'enter' && sc.t >= (sc.next.care ? CARE_MS : ENTER_MS)) resolveScene(false);
+    if (sc.stage === 'enter' && !sc.next.care && sc.t >= ENTER_MS) resolveScene(false);
+    else if (sc.stage === 'do' && sc.t >= sc.beats.length * BEAT_MS) toAct();
     else if (sc.stage === 'act' && sc.t >= ACT_MS) { sc.stage = 'exit'; sc.t = 0; }
     else if (sc.stage === 'exit' && sc.t >= EXIT_MS) advanceScene();
   }
+  // 세 박자의 O, X. 그날 결과(별)는 규칙에서 이미 정해졌고, 박자는 그 결과에 맞게 나눕니다(밸런스 그대로)
+  // 대성공 OOO, 성공 O 둘 X 하나, 실패 O 하나 이하. 일상은 모두 O, 쇼핑은 마지막 박자가 '샀는지'
+  function beatMarks(res, n) {
+    let ok = n;
+    if (res.stars === 2) ok = n - 1;
+    else if (res.stars === 1) ok = Math.random() < 0.5 ? 1 : 0;
+    const marks = Array.from({ length: n }, (_, i) => i < ok);
+    for (let i = n - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [marks[i], marks[j]] = [marks[j], marks[i]]; }
+    if (!res.stars && R.SCHED[res.id] && R.SCHED[res.id].luck) marks[n - 1] = !!res.lucky;
+    return marks;
+  }
+  const MARK_AT = 320;   // 박자가 시작하고 이만큼 뒤에 O, X 가 칸에 찍힙니다
+
+  // 지금 몸짓 박자: i 번째, 박자 안에서 t ms. ok: 이 박자가 잘됐는지
+  function curBeat(sc) {
+    const i = Math.min(sc.beats.length - 1, Math.floor(sc.t / BEAT_MS));
+    const [pose, good, bad] = sc.beats[i];
+    const ok = sc.marks ? sc.marks[i] : true;
+    return { i, pose, ok, say: ok ? good : (bad || good), t: sc.t - i * BEAT_MS };
+  }
+  // 세 칸: 지난 박자와 지금 박자(찍힌 뒤)는 O 또는 X, 지금 박자는 깜빡이는 테두리, 남은 칸은 비어 있음
+  function beatSlots(sc, x, y, s, gap) {
+    if (!sc.marks || !['do', 'act', 'exit'].includes(sc.stage)) return;
+    const done = sc.stage === 'do' ? Math.floor(sc.t / BEAT_MS) : sc.marks.length;
+    const inBeat = sc.stage === 'do' ? sc.t % BEAT_MS : 0;
+    sc.marks.forEach((ok, i) => {
+      const bx = x + i * (s + gap);
+      const shown = i < done || (i === done && inBeat >= MARK_AT);
+      if (shown) {
+        paper(bx, y, s, s, ok ? '#fff4c8' : '#c8cce8');
+        const c = Math.floor(s / 2), r = Math.max(2, Math.floor(s / 2) - 4);
+        if (ok) { for (let a = 0; a < 16; a++) { const t = a / 16 * Math.PI * 2; rect(bx + c + Math.round(Math.cos(t) * r) - 1, y + c + Math.round(Math.sin(t) * r) - 1, 2, 2, '#e0662a'); } }
+        else for (let d = -r; d <= r; d++) { rect(bx + c + d - 1, y + c + d - 1, 2, 2, '#3a4a9a'); rect(bx + c + d - 1, y + c - d - 1, 2, 2, '#3a4a9a'); }
+      } else {
+        rect(bx, y, s, s, 'rgba(11,9,32,.55)');
+        frame(bx, y, s, s, i === done && Math.floor(ui.now / 250) % 2 ? DECO.gold : UIC.rim);
+      }
+    });
+  }
+  // 몸짓마다 서 있는 곳, 보는 방향, 들썩임 (320 x 180 기준)
+  function beatMove(pose, i, t, home) {
+    const m = { x: home, y: 148, dir: 'front', flip: false, walk: -1 };
+    const n = ui.now;
+    switch (pose) {
+      case 'talk':   // 옆을 보고 떠들다 앞을 보고 떠들기
+        m.dir = Math.floor(t / 420) % 2 ? 'side' : 'front'; m.flip = i % 2 === 1; m.y -= Math.floor(n / 140) % 2; break;
+      case 'laugh': m.y -= (Math.floor(n / 90) % 2) * 2; break;
+      case 'cheer': m.y -= Math.round(Math.abs(Math.sin(t / 130)) * 8); break;
+      case 'sing': m.y -= Math.floor(n / 300) % 2; break;
+      case 'eat': m.y -= Math.floor(n / 200) % 2; break;
+      case 'dance': case 'sweat': {
+        const b = Math.floor(n / (pose === 'sweat' ? 420 : 260));
+        m.dir = ['front', 'side', 'back', 'side'][b % 4]; m.flip = b % 4 === 3; m.y -= (b % 2) * (pose === 'sweat' ? 1 : 4); break;
+      }
+      case 'pose': m.dir = t < 300 ? 'side' : 'front'; m.flip = i % 2 === 1; break;
+      case 'walk': {   // 조금 걷다 돌아오기
+        const p = t / BEAT_MS;
+        m.x = home + Math.sin(p * Math.PI * 2) * 34; m.dir = 'side'; m.flip = Math.cos(p * Math.PI * 2) < 0; m.walk = Math.floor(t / STEP_MS) % 4; break;
+      }
+      case 'look': case 'tv': m.dir = 'back'; m.x = home + (pose === 'look' ? (i % 2 ? 14 : -14) : 0); break;
+      case 'cook': case 'water': m.dir = 'side'; m.y -= Math.floor(n / 300) % 2; break;
+      case 'bath': m.y -= Math.floor(n / 250) % 2; break;
+      case 'comb': m.dir = 'side'; m.flip = true; m.x = home - 22; break;              // 왼쪽 거울을 보며 빗질
+      case 'mirror': m.dir = Math.floor(t / 380) % 2 ? 'front' : 'side'; m.flip = true; m.x = home - 22; m.y -= Math.floor(n / 200) % 2; break;
+      default: break;   // memo, think, sleep: 가만히
+    }
+    return m;
+  }
+  // 몸짓 효과. cx, fy: 캐릭터 발 가운데(캔버스 좌표), k: 배율(가로 2, 폰 1)
+  function beatFx(pose, cx, fy, k, t) {
+    const head = fy - 45 * k, px = (x, y, w, h, c) => rect(Math.round(cx + x * k), Math.round(fy + y * k), w * k, h * k, c);
+    const cyc = (ms, off) => ((t + (off || 0)) % ms) / ms;   // 0 ~ 1 반복
+    if (pose === 'sweat') for (let i = 0; i < 2; i++) { const p = cyc(500, i * 250); px(i ? 9 : -11, -40 + p * 10, 1, 2, '#9fd0ff'); }
+    if (pose === 'sing' || pose === 'cheer') for (let i = 0; i < 3; i++) {   // 음표가 둥실둥실
+      const p = cyc(900, i * 300), nx = 10 + i * 5 + Math.sin(p * 6) * 2, ny = -40 - p * 18;
+      px(nx, ny, 2, 2, COL.on); px(nx + 1, ny - 4, 1, 4, COL.on); px(nx + 2, ny - 4, 2, 1, COL.on);
+    }
+    if (pose === 'memo') {   // 메모장과 움직이는 연필
+      px(6, -24, 8, 10, '#fffdf5'); px(6, -24, 8, 1, '#c8402a');
+      for (let j = 0; j < 3; j++) px(7, -21 + j * 2, 4 + (j + Math.floor(t / 200)) % 3, 1, '#9a90b0');
+      px(10 + Math.floor(t / 90) % 3, -27, 1, 6, '#ffd66b'); px(10 + Math.floor(t / 90) % 3, -21, 1, 1, COL.ink);
+    }
+    if (pose === 'pose' && t % 600 < 140) {   // 카메라 번쩍
+      g.globalAlpha = 0.5; rect(cx - 60 * k, head - 10 * k, 120 * k, 70 * k, '#ffffff'); g.globalAlpha = 1;
+    }
+    if (pose === 'comb') {   // 빗이 머리 위를 오르내림
+      const cy = -46 + Math.abs(((t / 70) % 8) - 4);
+      px(-6, cy, 8, 2, '#ff9ac0'); for (let i = 0; i < 4; i++) px(-6 + i * 2, cy + 2, 1, 2, '#ff9ac0');
+    }
+    if (pose === 'pose' || pose === 'cheer' || pose === 'mirror') for (let i = 0; i < 4; i++) {   // 반짝이
+      const a = i * 1.6 + t / 300, r = 22 + (i % 2) * 6, sx = Math.cos(a) * r, sy = -28 + Math.sin(a) * 18;
+      px(sx, sy, 1, 1, '#fffdf5'); if ((t / 150 + i) % 2 < 1) { px(sx - 1, sy, 3, 1, '#fff0b8'); px(sx, sy - 1, 1, 3, '#fff0b8'); }
+    }
+    if (pose === 'cook') for (let i = 0; i < 3; i++) { const p = cyc(800, i * 260); px(14 + i * 3, -14 - p * 16, 2, 2, 'rgba(255,255,255,' + (0.8 - p * 0.7) + ')'); }
+    if (pose === 'water') for (let i = 0; i < 3; i++) { const p = cyc(420, i * 140); px(16 + i * 2, -18 + p * 16, 1, 2, '#5ac8e8'); }
+    if (pose === 'bath') for (let i = 0; i < 4; i++) { const p = cyc(1000, i * 250); px(-12 + i * 8, -30 - p * 20, 3, 3, 'rgba(255,255,255,' + (0.9 - p * 0.8) + ')'); }
+    if (pose === 'sleep') for (let i = 0; i < 2; i++) {   // Z 가 떠오름
+      const p = cyc(1400, i * 700), s = 1 + i, zx = 8 + p * 10, zy = -46 - p * 16, c = 'rgba(255,255,255,' + (1 - p) + ')';
+      px(zx, zy, 3 * s, s, c); px(zx + s, zy + s, s, s, c); px(zx, zy + 2 * s, 3 * s, s, c);
+    }
+    if (pose === 'tv') { g.globalAlpha = 0.18 + 0.1 * Math.sin(t / 60); rect(cx - 30 * k, head - 6 * k, 60 * k, 50 * k, '#8ad0ff'); g.globalAlpha = 1; }
+    if (pose === 'think') for (let i = 0; i < 3; i++) if (Math.floor(t / 250) % 4 > i) px(8 + i * 3, -48 + 0, 1, 1, '#fffdf5');
+    if (pose === 'gloom') {   // 안됐을 때: 머리 위 파란 줄과 식은땀
+      for (let i = 0; i < 4; i++) px(-7 + i * 4, -50 + ((Math.floor(t / 120) + i) % 2), 1, 4, '#6a8ad8');
+      px(9, -38 + Math.floor((t % 600) / 100), 1, 2, '#9fd0ff');
+    }
+  }
+
   function newOrFinish() {
     if (state.slot >= D.rules.slots) { R.finishMonth(state); save(); } else newScene();
   }
@@ -567,9 +803,19 @@
 
     // 움직임은 320 x 180 기준으로 계산하고, 가로 화면에서는 2배로 그립니다
     const home = place === 'bath' ? 180 : 160;
-    let x = home, y = 148, dir = 'front', flip = false, walk = -1;
+    let x = home, y = 148, dir = 'front', flip = false, walk = -1, beat = null;
     if (sc.stage === 'enter' && sc.t < ENTER_MS) {
       x = -16 + (home + 16) * (sc.t / ENTER_MS); dir = 'side'; walk = Math.floor(sc.t / STEP_MS) % 4;
+    } else if (sc.stage === 'enter') {
+      y = 148 + (Math.floor(ui.now / 700) % 2);   // 답을 기다리며 축 처져 숨쉬기
+    } else if (sc.stage === 'do') {
+      beat = curBeat(sc);
+      const m = beatMove(beat.pose, beat.i, beat.t, home);
+      x = m.x; y = m.y; dir = m.dir; flip = m.flip; walk = m.walk;
+      // 안된 박자는 O, X 가 찍힌 뒤 축 처집니다
+      if (!beat.ok && beat.t >= MARK_AT) { dir = 'front'; flip = false; walk = -1; y = 149; x = m.x; }
+      if (sc.lastBeat !== beat.i) { sc.lastBeat = beat.i; if (BEAT_SFX[beat.pose]) sfx(BEAT_SFX[beat.pose]); }
+      if (beat.t >= MARK_AT && sc.lastMark !== beat.i) { sc.lastMark = beat.i; sfx(beat.ok ? 'ok' : 'ng'); }
     } else if (kind === 'sched') {
       const beat = Math.floor(ui.now / 280);
       if (['dance', 'concert', 'music'].includes(id)) {
@@ -579,8 +825,9 @@
       } else y = 148 - (beat % 3 === 0 ? 2 : 0);
     }
     // 결과에 따라 몸짓이 달라집니다
-    if (res && res.stars === 1) { dir = 'front'; flip = false; walk = -1; x = home + (sc.t < 700 ? Math.floor(sc.t / 70) % 2 * 4 - 2 : 0); y = 150; }
-    if (res && res.stars === 3) y -= Math.round(Math.abs(Math.sin(sc.t / 140)) * 10);
+    const shown = res && sc.stage === 'act';
+    if (shown && res.stars === 1) { dir = 'front'; flip = false; walk = -1; x = home + (sc.t < 700 ? Math.floor(sc.t / 70) % 2 * 4 - 2 : 0); y = 150; }
+    if (shown && res.stars === 3) y -= Math.round(Math.abs(Math.sin(sc.t / 140)) * 10);
     if (sc.stage === 'exit') {
       x = home + (336 - home) * Math.min(1, sc.t / EXIT_MS); y = 148; dir = 'side'; flip = false; walk = Math.floor(sc.t / STEP_MS) % 4;
     }
@@ -589,22 +836,28 @@
       sc.lastStep = sc.stage + walk + Math.floor(sc.t / (STEP_MS * 4));
       sfx('step');
     }
-    if (tall) return phone.watch({ sc, res, place, title, x, y, dir, flip, walk });
+    // 몸짓 효과(땀, 음표, 메모장...)와 머리 위 말. 말은 박자가 시작하고 조금 뒤에
+    const say = beat && beat.say && beat.t > 120 ? beat.say : '';
+    const fx = beat ? (cx, fy, k) => beatFx(!beat.ok && beat.t >= MARK_AT ? 'gloom' : beat.pose, cx, fy, k, beat.t) : null;
+    const slots = (sx, sy, s, gap) => beatSlots(sc, sx, sy, s, gap);
+    if (tall) return phone.watch({ sc, res, place, title, x, y, dir, flip, walk, say, fx, slots });
     S.character(g, x * 2, y * 2, dir, flip, 2, walk);
+    if (fx) fx(x * 2, y * 2, 2);
+    if (say) bubble(x * 2, 118, say);
 
     const d = R.dateLabel(state.week);
     const head = d.mon + '월 ' + d.week + '주 ' + DAYS[sc.index % 7] + ' ' + title;
     dark(8, 8, Math.max(200, width(head) + 24), 22, head);
+    slots(8, 36, 24, 6);
 
-    hit('screen', 0, 0, WW, WH, () => {
-      if (sc.stage === 'enter') resolveScene(false); else advanceScene();
-    });
+    hit('screen', 0, 0, WW, WH, tapWatch);
     button('skip', 516, 8, 116, 22, '빨리 넘기기', '', skipMonth);
 
     if (sc.stage === 'enter' && sc.next.care) {
       const b = bubble(320, 118, C.lines.care);
       hit('careBubble', b.x, b.y, b.w, b.h + 8, () => resolveScene(true));
-      button('rest', 260, 168, 120, 24, '쉬게 하기', 'go', () => resolveScene(true));
+      button('rest', 196, 168, 120, 24, '쉬게 하기', 'go', () => resolveScene(true));
+      button('keep', 324, 168, 120, 24, '그대로 하기', '', () => resolveScene(false));
     }
     if (sc.stage === 'act') {
       bubble(320, 118, sc.line);
@@ -624,7 +877,7 @@
       } else if (res.low) {
         dark(200, 58, 240, 22, '지쳐서 절반만 늘었어요', COL.go);
       }
-      const parts = Object.keys(res.gains).filter(k => res.gains[k] > 0).map(k => R.abName(k) + ' +' + res.gains[k]);
+      const parts = Object.keys(res.gains).filter(k => res.gains[k] > 0).map(k => R.abName(k) + ' +' + R.gainShow(res.gains[k]));
       if (parts.length) {
         const t = parts.join('  ');
         const w = width(t) + 20;
@@ -659,23 +912,67 @@
   }
 
   // 상태 창과 주 결과: 스케줄 짜기처럼 위쪽에 방과 키가 보입니다
+  // 주 결과: 능력 막대가 위에서부터 하나씩 차오릅니다. 이번 주에 오른 부분은 흰색으로 반짝인 뒤 노란색으로 남습니다
+  const BAR_WAIT = 250, BAR_ROW = 260, BAR_FILL = 450;
+  const barEnd = () => BAR_WAIT + (D.abilities.length - 1) * BAR_ROW + BAR_FILL;
+  function resultClock() {
+    if (!ui.resAnim || ui.resAnim.week !== state.week) ui.resAnim = { week: state.week, t0: ui.now, played: {} };
+    return ui.now - ui.resAnim.t0;
+  }
+  const resultDone = () => resultClock() >= barEnd();
+  function skipResult() {
+    resultClock();
+    ui.resAnim.t0 = ui.now - 99999;
+    if (!ui.resAnim.played.end) { ui.resAnim.played.end = true; sfx('result'); }
+  }
+  // 능력 한 줄의 막대. 반환값(cur, diff, rise)으로 숫자를 그립니다
+  function abilityBar(x, y, w, a, i, withDelta) {
+    const v = state.stats[a.id];
+    if (!withDelta) { gauge(x, y, w, v, a.color); return { cur: R.abShow(v), diff: 0, rise: 0 }; }
+    const clock = resultClock(), pl = ui.resAnim.played;
+    const old = state.run.stats[a.id], t = clock - BAR_WAIT - i * BAR_ROW;
+    const p = Math.max(0, Math.min(1, t / BAR_FILL)), e = 1 - Math.pow(1 - p, 3);
+    const cur = old + (v - old) * e;
+    gauge(x, y, w, cur, a.color);
+    const diff = R.abShow(v) - R.abShow(old);
+    if (diff > 0 && p > 0) {
+      const x0 = x + 1 + Math.round((w - 2) * old / 100), x1 = x + 1 + Math.round((w - 2) * cur / 100);
+      // 한 주에 오르는 양은 막대로 1~2px 라서, 차는 동안 막대 전체가 빛나고 끝에서 반짝이가 튑니다
+      const glow = BAR_FILL + 300;
+      if (t < glow) {
+        const q = t / glow;
+        g.globalAlpha = 0.55 * (1 - q);
+        rect(x + 1, y + 1, Math.max(0, x1 - x - 1), 5, '#ffffff');
+        g.globalAlpha = 1;
+        for (let k = 0; k < 5; k++) {
+          const ang = -Math.PI / 2 + (k - 2) * 0.55;
+          const d = 4 + q * 14;
+          rect(Math.round(x1 + Math.cos(ang) * d) - 1, Math.round(y + 3 + Math.sin(ang) * d) - 1, 2, 2, k % 2 ? COL.on : '#fffdf5');
+        }
+      }
+      rect(x0, y + 1, Math.max(2, x1 - x0), 5, t < BAR_FILL + 250 ? '#fffdf5' : COL.on);
+      if (!pl[i]) { pl[i] = true; if (t < 200) sfx('rise', i); }
+    }
+    if (i === D.abilities.length - 1 && clock >= barEnd() && !pl.end) { pl.end = true; if (clock - barEnd() < 300) sfx('result'); }
+    return { cur: R.abShow(old) + Math.round(diff * e), diff: p > 0 ? Math.round(diff * e) : 0, rise: p > 0 && p < 1 ? Math.round(4 * (1 - p)) : 0 };
+  }
+
   function drawStats(withDelta) {
     if (tall) return phone.stats(withDelta);
-    rect(0, 0, WW, WH, COL.base);
+    backdrop(0, 0, WW, WH);
     band(250);
     dark(8, 8, withDelta ? 120 : 80, 22, withDelta ? '이번 주 결과' : '상태');
     if (!withDelta) dark(8, 36, 120, 22, '친밀도 ' + R.affinityOf(state), '#ff9ac0');
     D.abilities.forEach((a, i) => {
       const y = 146 + i * 26;
-      const v = state.stats[a.id];
-      text(a.name, 12, y, COL.paper);
-      gauge(96, y + 3, 150, v, a.color);
-      text(String(Math.floor(v)), 256, y, COL.paper);
-      if (withDelta) {
-        const diff = Math.round((v - state.run.stats[a.id]) * 10) / 10;
-        if (diff > 0) text('+' + diff, 296, y, COL.on);
-      }
+      icon('gem', 12, y + 1, a.color);
+      text(a.name, 26, y, COL.paper);
+      const r = abilityBar(96, y + 3, 150, a, i, withDelta);
+      text(String(Math.floor(r.cur)), 256, y, COL.paper);
+      if (r.diff > 0) text('+' + r.diff, 296, y - r.rise, COL.on);
     });
+    // 막대가 차는 동안 화면을 누르면 바로 끝까지
+    if (withDelta && !resultDone()) hit('skipAnim', 0, 134, 340, 190, skipResult);
     if (withDelta) {
       paper(344, 140, 288, 180);
       textC('이번 주 소식', 488, 148);
@@ -703,12 +1000,12 @@
     const used = state.comebacks.map(c => c.id);
     const cb = D.comeback;
     const needs = c => {
-      const main = Math.max(0, Math.ceil(cb.mainMin - state.stats[c.main]));
-      const wantSub = cb.subMin - state.stats[c.sub];
-      return { c, main, sub: Math.max(0, Math.ceil(wantSub)), over: state.stats[c.sub] > Math.max(state.stats[c.main], cb.mainMin) };
+      const main = Math.max(0, R.abShow(cb.mainMin) - R.abShow(state.stats[c.main]));
+      const sub = Math.max(0, R.abShow(cb.subMin) - R.abShow(state.stats[c.sub]));
+      return { c, main, sub, over: state.stats[c.sub] > Math.max(state.stats[c.main], cb.mainMin) };
     };
     const near = R.CONCEPTS.filter(c => !used.includes(c.id)).map(needs)
-      .sort((a, b) => (a.main + a.sub + (a.over ? 10 : 0)) - (b.main + b.sub + (b.over ? 10 : 0))).slice(0, 2);
+      .sort((a, b) => (a.main + a.sub + (a.over ? 100 : 0)) - (b.main + b.sub + (b.over ? 100 : 0))).slice(0, 2);
     return near;
   }
   function drawNear() {
@@ -728,7 +1025,7 @@
   // ───────── 컴백 ─────────
   function drawPick() {
     if (tall) return phone.pickConcept();
-    rect(0, 0, WW, WH, COL.base);
+    backdrop(0, 0, WW, WH);
     dark(180, 12, 280, 26, '컴백할 수 있어요');
     const list = R.pickList(state);
     const pages = Math.ceil(list.length / 2);
@@ -741,8 +1038,8 @@
       paper(x, 60, 256, 200, idx === ui.pickIdx ? COL.on : COL.paper);
       rect(x + 1, 61, 254, 6, c.color);
       textC(c.name, x + 128, 82);
-      textC(R.abName(c.main) + ' ' + Math.floor(state.stats[c.main]), x + 128, 124);
-      textC(R.abName(c.sub) + ' ' + Math.floor(state.stats[c.sub]), x + 128, 150);
+      textC(R.abName(c.main) + ' ' + R.abShow(state.stats[c.main]), x + 128, 124);
+      textC(R.abName(c.sub) + ' ' + R.abShow(state.stats[c.sub]), x + 128, 150);
       textC('예상 ' + R.rankOf(R.stageScore(state, id)) + '위', x + 128, 214, '#b8402a');
       hit('card' + idx, x, 60, 256, 200, () => { ui.pickIdx = idx; });
     });
@@ -848,7 +1145,7 @@
     if (s.phase === 'home' && R.isBirthday(s)) return cue('bday' + w, 'birthday');
     if (s.phase === 'home' && R.giftReady(s)) return cue('ugift' + w, 'birthday');
     if (s.phase === 'home' && s.outing) return cue('outing' + w, 'gift');
-    if (s.phase === 'result') return cue('result' + w, 'result');
+    if (s.phase === 'result') return cue('result' + w);   // 소리는 막대가 다 찬 뒤(abilityBar)
     if (s.phase === 'stage') {
       const rec = s.comebacks[s.comebacks.length - 1];
       return cue('stage' + w, rec && rec.rank <= 3 ? 'fanfare' : 'result');
@@ -874,7 +1171,9 @@
     for (let i = ui.hits.length - 1; i >= 0; i--) {
       const h = ui.hits[i];
       if (x >= h.x && x < h.x + h.w && y >= h.y && y < h.y + h.h) {
-        if (h.id !== 'screen' && h.id !== 'setting') sfx('tap');
+        // 자기 소리가 따로 있는 것(칭찬, 말 걸기, 선물 주기...)은 딸깍 소리를 빼서 겹치지 않게
+        const own = ['screen', 'setting', 'skipAnim', 'bubble', 'outing'].includes(h.id) || /^(give_|vac_)/.test(h.id) || (h.id === 'praise' && !state.praised);
+        if (!own) sfx('tap');
         ui.press = { id: h.id, until: ui.now + 130 };
         h.fn();
         if (keyNow() !== screenKey) { screenKey = keyNow(); changedAt = performance.now(); }
@@ -893,8 +1192,8 @@
     const W = tall ? 240 : 640, H = tall ? 420 : 360;
     if (canvas.width !== W) { canvas.width = W; canvas.height = H; }
     let k = Math.min(view.width * dpr / W, view.height * dpr / H);
-    // 가로는 정수 배, 세로는 화면이 작아서 반 칸 단위까지 키웁니다
-    k = Math.max(1, tall ? Math.floor(k * 2) / 2 : Math.floor(k));
+    // 반 칸 단위(1, 1.5, 2배...)로 키웁니다. 가로도 창이 2배보다 조금 작을 때 1배로 뚝 떨어지지 않게(12/17)
+    k = Math.max(1, Math.floor(k * 2) / 2);
     // PC 에서는 전체 화면이어도 화면에서 2배(1280 x 720) 안팎까지만 키웁니다
     if (!tall && !window.matchMedia('(pointer:coarse)').matches) k = Math.min(k, Math.max(1, Math.floor(2.25 * dpr)));
     document.documentElement.style.setProperty('--k', String(k / dpr));   // 입력창 글씨가 게임 글씨와 같은 크기가 되게
@@ -907,11 +1206,12 @@
     g = canvas.getContext('2d');
     extra = window.ExtraUI({
       D, C, R, S, ui, COL, BIG, SMALL, SAVE_KEY, rect, text, textC, wrap, dark, paper, hit, button, toast, save,
-      g: () => g, state: () => state, band, bg, who
+      g: () => g, state: () => state, band, bg, who, backdrop, trim, icon, diamond
     });
     phone = window.PhoneUI({
       D, C, R, S, ui, COL, BIG, DAYS, rect, text, textC, wrap, width, dark, paper, hit, button, gauge, act,
-      g: () => g, state: () => state, SMALL, callName, toast, dateText, openPlan, previewLines, newsLines, nearList
+      g: () => g, state: () => state, SMALL, callName, toast, dateText, openPlan, previewLines, newsLines, nearList,
+      abilityBar, resultDone, skipResult, backdrop, trim, icon, diamond, logo
     });
     fit();
     window.addEventListener('resize', fit);

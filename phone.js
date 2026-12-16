@@ -1,4 +1,4 @@
-// 폰 세로 화면(240 x 420). 위에는 방, 아래에는 조작. 버튼 이름은 가로 화면과 같습니다
+﻿// 폰 세로 화면(240 x 420). 위에는 방, 아래에는 조작. 버튼 이름은 가로 화면과 같습니다
 (function () {
   window.PhoneUI = function (h) {
     const { D, C, R, S, ui, COL, BIG, SMALL, rect, text, textC, wrap, width, dark, paper, hit, button, gauge, act } = h;
@@ -15,16 +15,20 @@
       S.draw(c, place, ui.now);
       c.restore();
     }
-    const panel = (y = VIEW) => { rect(0, y, W, H - y, COL.base); rect(0, y, W, 2, COL.edge); };
+    const panel = (y = VIEW) => { h.backdrop(0, y, W, H - y); h.trim(0, y - 2, W); };
 
     function hud(y) {
       const s = st();
       dark(6, y, 228, 18);
-      text('체력', 12, y + 3, COL.paper);
-      gauge(38, y + 6, 52, s.stamina, s.stamina <= D.temp.lowStamina ? '#ff5a4a' : COL.go);
-      text('기분', 100, y + 3, COL.paper);
-      gauge(126, y + 6, 52, s.mood, s.mood <= D.temp.careMood ? '#ff5a4a' : COL.teal);
-      text(R.fmtFans(s.fans), 228 - width(R.fmtFans(s.fans)), y + 3, COL.on);
+      h.icon('bolt', 10, y + 3, COL.go);
+      text('체력', 22, y + 3, COL.paper);
+      gauge(45, y + 6, 40, s.stamina, s.stamina <= D.temp.lowStamina ? '#ff5a4a' : COL.go);
+      h.icon('heart', 92, y + 4, '#ff7aa8');
+      text('기분', 104, y + 3, COL.paper);
+      gauge(127, y + 6, 40, s.mood, s.mood <= D.temp.careMood ? '#ff5a4a' : COL.teal);
+      const f = R.fmtFans(s.fans);
+      text(f, 228 - width(f), y + 3, COL.on);
+      h.icon('star', 215 - width(f), y + 4, COL.on);
     }
 
     // 윗줄 4칸, 아랫줄 3칸
@@ -54,7 +58,7 @@
     function title(saved) {
       scene('concert');
       dark(20, 24, 200, 34);
-      textC(C.gameTitle, MID, 29, COL.on, BIG);
+      h.logo(MID, 29, 200);
       S.character(g(), 60, 140, 'front', false, 1);
       S.character(g(), 180, 140, 'side', true, 1);
       panel();
@@ -89,7 +93,7 @@
       hud(246);
       button('plan', 30, 282, 180, 28, '스케줄 짜기', 'go', h.openPlan);
       button('status', 30, 322, 56, 24, '상태', '', () => { ui.showStatus = true; });
-      button('gifts', 92, 322, 56, 24, '선물', '', () => { ui.showGift = true; });
+      button('gifts', 92, 322, 56, 24, '선물', act.canGive() ? '' : 'lk', act.openGift);
       button('praise', 154, 322, 56, 24, '칭찬', s.praised ? 'lk' : '', act.praise);
     }
 
@@ -120,7 +124,7 @@
 
     function plan() {
       const s = st();
-      rect(0, 0, W, H, COL.base);
+      h.backdrop(0, 0, W, H);
       const c = g();
       c.save();
       c.beginPath(); c.rect(0, 0, W, 80); c.clip();
@@ -163,8 +167,11 @@
       const { sc, res } = v;
       scene(v.place);
       S.character(g(), v.x - 40, v.y, v.dir, v.flip, 1, v.walk);
+      if (v.fx) v.fx(v.x - 40, v.y, 1);
+      if (v.say) bubble(Math.max(40, Math.min(W - 40, v.x - 40)), 92, v.say);
       const d = R.dateLabel(s.week);
       dark(6, 6, 228, 18, d.week + '주 ' + h.DAYS[sc.index % 7] + ' ' + v.title);
+      if (v.slots) v.slots(6, 28, 14, 4);
       hit('screen', 0, 0, W, VIEW, act.next);
       const care = sc.stage === 'enter' && sc.next.care;
       if (care) bubble(MID, 90, C.lines.care);
@@ -180,18 +187,20 @@
       panel();
       if (sc.stage === 'act') {
         let y = 200;
-        Object.keys(res.gains).filter(k => res.gains[k] > 0).forEach(k => { textC(R.abName(k) + ' +' + res.gains[k], MID, y, COL.paper); y += 15; });
+        Object.keys(res.gains).filter(k => res.gains[k] > 0).forEach(k => { textC(R.abName(k) + ' +' + R.gainShow(res.gains[k]), MID, y, COL.paper); y += 15; });
         if (res.fans) textC('팬 +' + R.fmtFans(res.fans), MID, y, COL.on);
       }
       hud(272);
-      if (care) button('rest', 18, 308, 98, 30, '쉬게 하기', 'go', act.rest);
-      button('skip', care ? 124 : 50, 308, care ? 98 : 140, 30, '빨리 넘기기', '', act.skip);
+      if (care) {
+        button('rest', 18, 308, 98, 30, '쉬게 하기', 'go', act.rest);
+        button('keep', 124, 308, 98, 30, '그대로 하기', '', act.keep);
+      } else button('skip', 50, 308, 140, 30, '빨리 넘기기', '', act.skip);
     }
 
     // 상태 창과 주 결과: 위쪽에 방과 키가 보입니다
     function stats(withDelta) {
       const s = st();
-      rect(0, 0, W, H, COL.base);
+      h.backdrop(0, 0, W, H);
       const c = g();
       c.save();
       c.beginPath(); c.rect(0, 0, W, 80); c.clip();
@@ -199,18 +208,18 @@
       S.draw(c, 'home', ui.now);
       c.restore();
       S.character(g(), MID, 78 - Math.floor(ui.now / 600) % 2, 'front', false, 1);
+      h.trim(0, 80, W);
       dark(6, 6, 80, 20, withDelta ? '이번 주 결과' : '상태');
       if (!withDelta) dark(150, 6, 84, 20, '친밀도 ' + R.affinityOf(s), '#ff9ac0');
       D.abilities.forEach((a, i) => {
         const y = 88 + i * 19;
-        text(a.name, 10, y, COL.paper);
-        gauge(72, y + 3, withDelta ? 104 : 128, s.stats[a.id], a.color);
-        text(String(Math.floor(s.stats[a.id])), withDelta ? 182 : 208, y, COL.paper);
-        if (withDelta) {
-          const diff = Math.round((s.stats[a.id] - s.run.stats[a.id]) * 10) / 10;
-          if (diff > 0) text('+' + diff, 206, y, COL.on);
-        }
+        h.icon('gem', 4, y + 1, a.color);
+        text(a.name, 16, y, COL.paper);
+        const r = h.abilityBar(72, y + 3, withDelta ? 104 : 128, a, i, withDelta);
+        text(String(Math.floor(r.cur)), withDelta ? 182 : 208, y, COL.paper);
+        if (r.diff > 0) text('+' + r.diff, 206, y - r.rise, COL.on);
       });
+      if (withDelta && !h.resultDone()) hit('skipAnim', 0, 80, W, 126, h.skipResult);
       paper(6, 206, 228, 146);
       textC(withDelta ? '이번 주 소식' : '가까운 컨셉', MID, 211);
       rect(14, 227, 212, 1, COL.mute);
@@ -237,7 +246,7 @@
 
     function pickConcept() {
       const s = st();
-      rect(0, 0, W, H, COL.base);
+      h.backdrop(0, 0, W, H);
       dark(40, 14, 160, 24, '컴백할 수 있어요');
       const list = R.pickList(s);
       const pages = Math.ceil(list.length / 2);
@@ -249,8 +258,8 @@
         paper(30, y, 180, 108, idx === ui.pickIdx ? COL.on : COL.paper);
         rect(31, y + 1, 178, 4, c.color);
         textC(c.name, MID, y + 14);
-        textC(R.abName(c.main) + ' ' + Math.floor(s.stats[c.main]), MID, y + 40);
-        textC(R.abName(c.sub) + ' ' + Math.floor(s.stats[c.sub]), MID, y + 56);
+        textC(R.abName(c.main) + ' ' + R.abShow(s.stats[c.main]), MID, y + 40);
+        textC(R.abName(c.sub) + ' ' + R.abShow(s.stats[c.sub]), MID, y + 56);
         textC('예상 ' + R.rankOf(R.stageScore(s, id)) + '위', MID, y + 84, '#b8402a');
         hit('card' + idx, 30, y, 180, 108, () => { ui.pickIdx = idx; });
       });
