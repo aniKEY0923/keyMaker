@@ -2,6 +2,13 @@
 (function () {
   const D = window.DATA, C = window.CHARACTER, R = window.Rules, S = window.Scenes;
   const SAVE_KEY = 'mmkiwoogi-proto-save-v2';
+  // 효과음(sound.js). 시험 화면처럼 sound.js 가 없으면 조용히 넘어갑니다
+  const sfx = name => { if (window.Sfx) window.Sfx.play(name); };
+  // 화면이 바뀌는 순간에만 한 번 울립니다(그리기는 매 프레임이라)
+  let cueKey = '';
+  function cue(key, name) { if (key !== cueKey) { cueKey = key; if (name) sfx(name); } }
+  const soundLabel = () => '소리 ' + (window.Sfx && !window.Sfx.on ? '끔' : '켬');
+  function toggleSound() { if (window.Sfx) toast(window.Sfx.toggle() ? '소리를 켰어요' : '소리를 껐어요'); }
   const FONT = '10px Galmuri9, Galmuri11, "Malgun Gothic", sans-serif';
   const SMALL = '10px Galmuri9, Galmuri11, "Malgun Gothic", sans-serif';   // 버튼 글씨
   const BIG = '20px Galmuri9, Galmuri11, "Malgun Gothic", sans-serif';
@@ -73,31 +80,65 @@
     if (line) out.push(line);
     return out;
   }
+  // ───────── UI 부품 (2026-12-16 다듬기 1단계) ─────────
+  // 남색 창(dark): 늘 떠 있는 정보. 크림색 종이 창(paper): 잠깐 나오는 말, 고를 것, 결과
+  // 모든 창과 버튼은 모서리 1px 를 깎고, 안쪽 위에 밝은 선, 아래에 그림자를 둡니다
+  const UIC = {
+    line: '#0b0920',                       // 남색 창 바깥 선
+    rim: '#3e3890', rimHi: '#625cc4',      // 남색 창 안쪽 테
+    drop: 'rgba(11,9,32,.35)',             // 창 아래 그림자
+    hi: 'rgba(255,255,255,.65)',           // 종이 안쪽 밝은 선
+    lo: 'rgba(90,60,30,.13)',              // 종이 아래쪽 어두운 띠
+    lock: '#b9b4cc', lockInk: '#6a6480',   // 못 누르는 버튼
+    track: '#2a2460'                       // 게이지 빈 칸
+  };
+  // 모서리를 깎은 상자
+  function box(x, y, w, h, fill, line) {
+    rect(x + 1, y + 1, w - 2, h - 2, fill);
+    rect(x + 1, y, w - 2, 1, line); rect(x + 1, y + h - 1, w - 2, 1, line);
+    rect(x, y + 1, 1, h - 2, line); rect(x + w - 1, y + 1, 1, h - 2, line);
+  }
   function dark(x, y, w, h, label, c) {
-    rect(x, y, w, h, COL.dark);
-    frame(x, y, w, h, COL.edge);
+    rect(x + 1, y + h, w - 1, 2, UIC.drop);
+    box(x, y, w, h, COL.dark, UIC.line);
+    frame(x + 1, y + 1, w - 2, h - 2, UIC.rim);
+    rect(x + 2, y + 1, w - 4, 1, UIC.rimHi);
     if (label) textC(label, x + w / 2, y + Math.floor((h - 10) / 2), c || COL.paper);
   }
   function paper(x, y, w, h, fill) {
-    rect(x, y, w, h, fill || COL.paper);
-    frame(x, y, w, h, COL.ink);
+    rect(x + 1, y + h, w - 1, 2, UIC.drop);
+    box(x, y, w, h, fill || COL.paper, COL.ink);
+    rect(x + 1, y + 1, w - 2, 1, UIC.hi);
+    rect(x + 1, y + 2, 1, h - 4, UIC.hi);
+    if (h >= 12) rect(x + 1, y + h - 3, w - 2, 2, UIC.lo);
   }
   function hit(id, x, y, w, h, fn) { ui.hits.push({ id, x, y, w, h, fn }); }
-  // style: '', go, on, lk
+  // style: '', go, on, lk. PC 에서 마우스를 올리면 밝아지고, 누르면 2px 내려앉습니다
   function button(id, x, y, w, h, label, style, fn) {
+    const pressed = ui.press && ui.press.id === id && ui.now < ui.press.until;
+    const dy = pressed ? 2 : 0;
     if (style === 'lk') {
-      rect(x, y, w, h, '#d8d4e4');
-      g.setLineDash([3, 2]); g.strokeStyle = COL.mute; g.lineWidth = 1; g.strokeRect(x + 0.5, y + 0.5, w - 1, h - 1); g.setLineDash([]);
+      box(x, y, w, h, UIC.lock, UIC.lockInk);
+      rect(x + 1, y + 1, w - 2, 1, 'rgba(255,255,255,.35)');
     } else {
-      rect(x + 2, y + 2, w, h, COL.ink);
-      paper(x, y, w, h, style === 'go' ? COL.go : style === 'on' ? COL.on : COL.paper);
+      if (!pressed) box(x + 2, y + 2, w, h, COL.ink, COL.ink);
+      box(x, y + dy, w, h, style === 'go' ? COL.go : style === 'on' ? COL.on : COL.paper, COL.ink);
+      rect(x + 1, y + dy + 1, w - 2, 1, UIC.hi);
+      rect(x + 1, y + dy + h - 3, w - 2, 2, 'rgba(90,40,10,.16)');
+      if (ui.hover === id && !pressed) rect(x + 1, y + 1, w - 2, h - 4, 'rgba(255,255,255,.28)');
     }
-    textC(label, x + w / 2, y + Math.floor((h - 10) / 2) - 1, style === 'lk' ? '#6a6480' : COL.ink, SMALL);
+    textC(label, x + w / 2, y + dy + Math.floor((h - 10) / 2) - 1, style === 'lk' ? UIC.lockInk : COL.ink, SMALL);
     if (fn) hit(id, x, y, w, h, fn);
   }
   function gauge(x, y, w, v, c) {
-    rect(x, y, w, 7, COL.edge);
-    rect(x, y, Math.round(w * Math.max(0, Math.min(100, v)) / 100), 7, c);
+    rect(x, y, w, 7, UIC.line);
+    rect(x + 1, y + 1, w - 2, 5, UIC.track);
+    const f = Math.round((w - 2) * Math.max(0, Math.min(100, v)) / 100);
+    if (f > 0) {
+      rect(x + 1, y + 1, f, 5, c);
+      rect(x + 1, y + 1, f, 1, 'rgba(255,255,255,.45)');
+      rect(x + 1, y + 5, f, 1, 'rgba(0,0,0,.2)');
+    }
   }
   // ───────── 가로 화면은 640 x 360 기준 ─────────
   const WW = 640, WH = 360;
@@ -126,11 +167,15 @@
 
   function hud() {
     dark(8, 328, 282, 24);
-    text('체력', 18, 335, COL.paper);
-    gauge(48, 338, 70, state.stamina, state.stamina <= D.temp.lowStamina ? '#ff5a4a' : COL.go);
-    text('기분', 134, 335, COL.paper);
-    gauge(164, 338, 70, state.mood, state.mood <= D.temp.careMood ? '#ff5a4a' : COL.teal);
-    text(R.fmtFans(state.fans), 246, 335, COL.on);
+    const low = (v, k) => v <= k ? '#ff5a4a' : null;
+    text('체력', 16, 335, COL.paper);
+    gauge(42, 338, 56, state.stamina, low(state.stamina, D.temp.lowStamina) || COL.go);
+    text(String(Math.round(state.stamina)), 102, 335, low(state.stamina, D.temp.lowStamina) || COL.mute);
+    text('기분', 128, 335, COL.paper);
+    gauge(154, 338, 56, state.mood, low(state.mood, D.temp.careMood) || COL.teal);
+    text(String(Math.round(state.mood)), 214, 335, low(state.mood, D.temp.careMood) || COL.mute);
+    const f = R.fmtFans(state.fans);
+    text(f, 282 - width(f), 335, COL.on);
   }
 
   const DAYS = ['월', '화', '수', '목', '금', '토', '일'];
@@ -202,7 +247,8 @@
     afterResult() { R.afterResult(state); ui.pickIdx = ui.pickPage = 0; save(); },
     comeback(id) { R.doComeback(state, id); save(); },
     nextWeek() { R.nextMonth(state); save(); },
-    closePreview() { ui.screen = ui.endingPreview.back; ui.endingPreview = null; }
+    closePreview() { ui.screen = ui.endingPreview.back; ui.endingPreview = null; },
+    soundLabel, toggleSound
   };
 
   // ───────── 타이틀 ─────────
@@ -225,7 +271,7 @@
       askProfile();
     });
     button('dex', 260, 218, 120, 26, '도감', '', () => { ui.screen = 'dex'; });
-    button('setting', 560, 324, 72, 24, '설정', 'lk', () => toast('설정은 다음 단계에서'));
+    button('setting', 560, 324, 72, 24, soundLabel(), '', toggleSound);
 
     if (ui.confirmNew) {
       ui.hits = [];
@@ -457,6 +503,11 @@
     else if (res.stars === 1) sc.line = pick(D.workFail);
     else if (res.stars === 3) sc.line = pick(D.workGreat);
     else sc.line = pick(R.SCHED[res.id].lines);
+    // 쓰러지는 날만 울리고, 쉬는 날(kind sick, burnout)은 조용히
+    if (res.events.includes('burnout') || res.events.includes('sick')) sfx('down');
+    else if (res.kind !== 'sched') { /* 쉬는 날 */ }
+    else if (res.stars) sfx(['fail', 'good', 'great'][res.stars - 1]);
+    else if (!res.rested) sfx('daily');
     save();
   }
 
@@ -532,6 +583,11 @@
     if (res && res.stars === 3) y -= Math.round(Math.abs(Math.sin(sc.t / 140)) * 10);
     if (sc.stage === 'exit') {
       x = home + (336 - home) * Math.min(1, sc.t / EXIT_MS); y = 148; dir = 'side'; flip = false; walk = Math.floor(sc.t / STEP_MS) % 4;
+    }
+    // 발소리: 발을 내딛는 프레임(0, 2)으로 바뀔 때
+    if (sc.stage !== 'act' && walk % 2 === 0 && sc.lastStep !== sc.stage + walk + Math.floor(sc.t / (STEP_MS * 4))) {
+      sc.lastStep = sc.stage + walk + Math.floor(sc.t / (STEP_MS * 4));
+      sfx('step');
     }
     if (tall) return phone.watch({ sc, res, place, title, x, y, dir, flip, walk });
     S.character(g, x * 2, y * 2, dir, flip, 2, walk);
@@ -772,11 +828,33 @@
     else if (state.phase === 'pick') drawPick();
     else if (state.phase === 'stage') drawStage();
     else if (state.phase === 'ending') drawEnding(state.ending, state.comebacks.length, state.fans, false);
+    screenSound();
 
     if (ui.toast && ui.now < ui.toast.until) {
       const w = width(ui.toast.msg) + 16;
       dark(canvas.width / 2 - w / 2, tall ? 156 : 280, w, tall ? 18 : 22, ui.toast.msg, COL.on);
     }
+  }
+
+  // 화면이 바뀌는 순간의 소리: 주 결과, 컴백 무대, 시상식, 생일, 선물, 엔딩
+  function screenSound() {
+    if (ui.screen !== 'game' || !state) return cue(ui.screen);
+    const s = state, w = s.week;
+    if (vacationPending()) return cue('vac' + w);
+    if (s.phase === 'home' && s.ceremony) {
+      const c = s.ceremony, n = c.awards.length, st = Math.min(ui.cerStep || 0, n + 1);
+      return cue('cer' + c.week + '-' + st, st === 0 ? 'result' : st <= n ? (c.awards[st - 1].won ? 'award' : 'miss') : 'fanfare');
+    }
+    if (s.phase === 'home' && R.isBirthday(s)) return cue('bday' + w, 'birthday');
+    if (s.phase === 'home' && R.giftReady(s)) return cue('ugift' + w, 'birthday');
+    if (s.phase === 'home' && s.outing) return cue('outing' + w, 'gift');
+    if (s.phase === 'result') return cue('result' + w, 'result');
+    if (s.phase === 'stage') {
+      const rec = s.comebacks[s.comebacks.length - 1];
+      return cue('stage' + w, rec && rec.rank <= 3 ? 'fanfare' : 'result');
+    }
+    if (s.phase === 'ending') return cue('ending', 'ending');
+    cue(s.phase + w);
   }
 
   function update(dt) {
@@ -796,6 +874,8 @@
     for (let i = ui.hits.length - 1; i >= 0; i--) {
       const h = ui.hits[i];
       if (x >= h.x && x < h.x + h.w && y >= h.y && y < h.y + h.h) {
+        if (h.id !== 'screen' && h.id !== 'setting') sfx('tap');
+        ui.press = { id: h.id, until: ui.now + 130 };
         h.fn();
         if (keyNow() !== screenKey) { screenKey = keyNow(); changedAt = performance.now(); }
         draw();
@@ -841,6 +921,20 @@
       tapAt((e.clientX - r.left) * canvas.width / r.width, (e.clientY - r.top) * canvas.height / r.height);
       e.preventDefault();
     });
+    // PC: 마우스를 올린 버튼을 밝게, 누를 수 있는 곳에서만 손가락 모양
+    canvas.addEventListener('pointermove', e => {
+      if (e.pointerType !== 'mouse') return;
+      const r = canvas.getBoundingClientRect();
+      const x = (e.clientX - r.left) * canvas.width / r.width, y = (e.clientY - r.top) * canvas.height / r.height;
+      let id = null;
+      for (let i = ui.hits.length - 1; i >= 0; i--) {
+        const h = ui.hits[i];
+        if (x >= h.x && x < h.x + h.w && y >= h.y && y < h.y + h.h) { id = h.id; break; }
+      }
+      ui.hover = id;
+      canvas.style.cursor = id ? 'pointer' : 'default';
+    });
+    canvas.addEventListener('pointerleave', () => { ui.hover = null; });
     window.addEventListener('beforeunload', () => { if (ui.screen === 'game') save(); });
 
     const font = new FontFace('Galmuri11', 'url(' + window.FONT_DATA + ')');

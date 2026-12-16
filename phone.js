@@ -61,6 +61,7 @@
       button('new', 60, 222, 120, 28, '새로 하기', saved ? '' : 'go', act.newGame);
       button('continue', 60, 260, 120, 28, '이어하기', saved ? 'go' : 'lk', act.resume);
       button('dex', 60, 298, 120, 28, '도감', '', () => { ui.screen = 'dex'; });
+      button('setting', 160, 388, 72, 24, act.soundLabel(), '', act.toggleSound);
       if (ui.confirmNew) {
         ui.hits = [];
         rect(0, 0, W, H, 'rgba(0,0,0,.6)');
