@@ -1,4 +1,4 @@
-// 화면. 가로는 640 x 360, 폰 세로는 240 x 420 좌표. 누르기 하나. 640 x 360 에서 글씨 10px 가 창에서 20px 로 보입니다(2배 = 1280 x 720).
+﻿// 화면. 가로는 640 x 360, 폰 세로는 240 x 420 좌표. 누르기 하나. 640 x 360 에서 글씨 10px 가 창에서 20px 로 보입니다(2배 = 1280 x 720).
 (function () {
   const D = window.DATA, C = window.CHARACTER, R = window.Rules, S = window.Scenes;
   const SAVE_KEY = 'mmkiwoogi-proto-save-v2';
@@ -142,8 +142,51 @@
     bolt:  ['..XXX', '.XXX.', 'XXXXX', '..XX.', '.XX..', '.X...'],
     heart: ['.X.X.', 'XXXXX', 'XXXXX', '.XXX.', '..X..'],
     star:  ['..X..', '.XXX.', 'XXXXX', '.XXX.', '.X.X.'],
-    gem:   ['.XXX.', 'XXXXX', '.XXX.', '..X..']
+    gem:   ['.XXX.', 'XXXXX', '.XXX.', '..X..'],
+    drop:  ['..X..', '.XXX.', 'XXXXX', 'XXXXX', '.XXX.'],           // 안 좋은 소식
+    up:    ['..X..', '.XXX.', 'XXXXX', '.XXX.', '.XXX.'],           // 열림, 오름
+    mic:   ['.XXX.', '.XXX.', '.XXX.', 'X...X', '.XXX.', '..X..'],   // 컴백
+    cup:   ['XXXXX', 'XXXXX', '.XXX.', '..X..', '.XXX.']            // 트로피
   };
+  // [밤작업 12/18] 켜고 끄기(data.js 맨 아래)
+  const X = () => D.extras || {};
+  // 스케줄 아이콘 7 x 7 (icons). 색은 그 스케줄이 가장 많이 올리는 능력의 색
+  const SICON = {
+    dance:   ['..XX...', '..XX..X', '.XXXXX.', 'X.XX...', '..XXX..', '.X..X..', '.X...X.'],
+    vocal:   ['..XXX..', '.XXXXX.', '.XXXXX.', '..XXX..', '...X...', '...X...', '.XXXXX.'],
+    lyrics:  ['.....XX', '....XXX', '...XXX.', '..XXX..', '.XXX...', 'XX.....', 'X......'],
+    meeting: ['XXXX...', 'XXXX...', 'X......', '..XXXXX', '..XXXXX', '..XXXXX', '......X'],
+    music:   ['..XXXXX', '..XXXXX', '..X...X', '..X...X', 'XXX.XXX', 'XXX.XXX', '.......'],
+    variety: ['.XXXXX.', 'XX.X.XX', 'XXXXXXX', 'X.XXX.X', 'XX...XX', '.XXXXX.', '.......'],
+    radio:   ['....X..', '...X...', 'XXXXXXX', 'X.XX..X', 'X.XX.XX', 'X.XX..X', 'XXXXXXX'],
+    photo:   ['.XX....', 'XXXXXXX', 'XX...XX', 'X..X..X', 'XX...XX', 'XXXXXXX', '.......'],
+    drama:   ['X.X.X.X', 'XXXXXXX', 'XXXXXXX', 'X.....X', 'X.....X', 'XXXXXXX', '.......'],
+    concert: ['...X...', '..XXX..', 'XXXXXXX', '.XXXXX.', '..XXX..', '.XX.XX.', 'X.....X'],
+    walk:    ['..XXX..', '.XXXXX.', 'XXXXXXX', '.XXXXX.', '...X...', '...X...', '..XXX..'],
+    bath:    ['..XXX..', '.X...X.', '.X.X.X.', '.X...X.', '..XXX..', '...X...', '..XXX..'],
+    exhibit: ['XXXXXXX', 'X.....X', 'X.X...X', 'X.XX.XX', 'XXXXXXX', '...X...', '..XXX..'],
+    netflix: ['.X...X.', '..X.X..', 'XXXXXXX', 'X.....X', 'X.....X', 'XXXXXXX', '.X...X.'],
+    cook:    ['..X.X..', '.X.X...', 'XXXXXXX', '.XXXXX.', '.XXXXX.', '.XXXXX.', '..XXX..'],
+    garden:  ['X.....X', 'XX...XX', '.XX.XX.', '..XXX..', '...X...', 'XXXXXXX', '.XXXXX.'],
+    shop:    ['..XXX..', '.X...X.', 'XXXXXXX', 'XXXXXXX', 'XXXXXXX', 'XXXXXXX', 'XXXXXXX'],
+    sleep:   ['..XXX..', '.XX....', 'XX.....', 'XX.....', 'XX....X', '.XXXXX.', '..XXX..']
+  };
+  function schedColor(id) {
+    const p = R.SCHED[id].points, top = Object.keys(p).sort((a, b) => p[b] - p[a])[0];
+    if (!top) return id === 'sleep' ? '#8ab0ff' : '#ff9ac0';
+    return lighten(D.abilities.find(a => a.id === top).color);
+  }
+  function sicon(id, x, y, k, c) {
+    const m = SICON[id];
+    if (!m || !X().icons) return;
+    const col = c || schedColor(id);
+    for (const [d, cc] of [[1, UIC.line], [0, col]]) m.forEach((row, j) => { for (let i = 0; i < 7; i++) if (row[i] === 'X') rect(x + i * k + d, y + j * k + d, k, k, cc); });
+  }
+  // 테두리 두른 글씨(떠오르는 숫자, FEVER)
+  function outlined(t, cx, y, c, font) {
+    for (const [dx, dy] of [[-1, 0], [1, 0], [0, -1], [0, 1], [1, 1]]) textC(t, cx + dx, y + dy, UIC.line, font);
+    textC(t, cx, y, c, font);
+  }
   // k: 배율(기본 2 = 글씨 높이와 비슷)
   function icon(name, x, y, c, k = 2) {
     const m = ICONS[name];
@@ -270,9 +313,20 @@
     text('기분', 140, 335, COL.paper);
     gauge(164, 338, 48, state.mood, low(state.mood, D.temp.careMood) || COL.teal);
     text(String(Math.round(state.mood)), 216, 335, low(state.mood, D.temp.careMood) || COL.mute);
-    const f = R.fmtFans(state.fans);
-    text(f, 282 - width(f), 335, COL.on);
+    const f = R.fmtFans(shownFans());
+    text(f, 282 - width(f), 335, fansRolling() ? DECO.goldHi : COL.on);
     icon('star', 269 - width(f), 335, COL.on);
+  }
+  // 아래 팬 숫자는 실제 값을 따라 굴러 올라갑니다(fanRoll)
+  const shownFans = () => (X().fanRoll && ui.fanShow != null && state) ? Math.round(ui.fanShow) : state.fans;
+  const fansRolling = () => X().fanRoll && ui.fanShow != null && Math.abs(state.fans - ui.fanShow) >= 50;
+  function rollFans(dt) {
+    if (!state) return;
+    if (ui.fanShow == null || !X().fanRoll) { ui.fanShow = state.fans; return; }
+    const d = state.fans - ui.fanShow;
+    if (Math.abs(d) < 50) { ui.fanShow = state.fans; return; }
+    ui.fanShow += d * Math.min(1, dt / 380) + Math.sign(d) * Math.min(Math.abs(d), dt * 10);
+    if ((state.fans - ui.fanShow) * d < 0) ui.fanShow = state.fans;
   }
 
   const DAYS = ['월', '화', '수', '목', '금', '토', '일'];
@@ -282,8 +336,15 @@
     for (let i = 0; i < D.rules.slots; i++) {
       const x = 8 + i * 86;
       const id = state.plan[i];
-      paper(x, y, 80, 22, i === selected ? COL.on : COL.paper);
-      textC(id ? R.SCHED[id].short : DAYS[i], x + 40, y + 6, id ? COL.ink : COL.mute);
+      const booked = i === R.bookedDay(state);
+      paper(x, y, 80, 22, i === selected ? COL.on : booked ? '#ffd0e0' : COL.paper);
+      if (X().icons) {   // 요일 + 아이콘 + 이름
+        text(DAYS[i], x + 5, y + 6, booked ? '#d8508f' : COL.mute);
+        if (id) { sicon(id, x + 18, y + 7, 1); textC(R.SCHED[id].short, x + 52, y + 6, COL.ink); }
+      } else {
+        textC(id ? R.SCHED[id].short : DAYS[i], x + 40, y + 6, id ? COL.ink : COL.mute);
+        if (booked) icon('mic', x + 4, y + 6, '#d8508f', 1);
+      }
       if (fn) hit('week' + i, x, y, 80, 22, () => fn(i));
     }
   }
@@ -346,10 +407,11 @@
     canGive: () => extra.canGive(),
     skip: () => skipMonth(),
     afterResult() { R.afterResult(state); ui.pickIdx = ui.pickPage = 0; save(); },
-    comeback(id) { R.doComeback(state, id); save(); },
+    comeback(id) { extra.startStage(id); },
     nextWeek() { R.nextMonth(state); save(); },
     closePreview() { ui.screen = ui.endingPreview.back; ui.endingPreview = null; },
-    soundLabel, toggleSound
+    soundLabel, toggleSound,
+    miniLabel: () => extra.miniLabel(), toggleMini: () => extra.toggleMini()
   };
 
   // ───────── 타이틀 ─────────
@@ -373,6 +435,7 @@
     });
     button('dex', 260, 218, 120, 26, '도감', '', () => { ui.screen = 'dex'; });
     button('setting', 560, 324, 72, 24, soundLabel(), '', toggleSound);
+    if (X().minigame) button('minigame', 440, 324, 112, 24, extra.miniLabel(), '', extra.toggleMini);
 
     if (ui.confirmNew) {
       ui.hits = [];
@@ -412,6 +475,8 @@
 
   function enterGame() {
     ui.screen = 'game';
+    ui.fanShow = null;
+    ui.mini = null;
     ui.showPlan = ui.showStatus = ui.showGift = ui.broadcast = false;
     ui.scene = null;
     ui.bubble = null;
@@ -426,7 +491,7 @@
     if (state.comeback && state.comeback.week === state.week) return pick(L.comeback);
     if (state.stamina <= D.temp.careStamina) return pick(L.tired);
     if (state.mood <= D.temp.careMood) return pick(L.sad);
-    if (state.restQueue.length) return state.restQueue[0] === 'sick' ? L.sick : L.burnout;
+    if (state.restQueue.length) return state.restQueue[0] === 'sick' ? L.sick : state.restQueue[0] === 'cold' ? D.newsCards.coldLine : L.burnout;
     return pick(L.home);
   }
 
@@ -504,6 +569,7 @@
     ui.preview = id;
     ui.note = '';
     if (!R.isUnlocked(state, id)) { ui.note = R.lockText(id); return; }
+    if (ui.sel === R.bookedDay(state)) { ui.note = '이 날은 예능 섭외가 잡혀 있어요'; return; }
     state.plan[ui.sel] = id;
     ui.broadcast = false;
     for (let i = 1; i <= D.rules.slots; i++) {
@@ -554,7 +620,13 @@
       const step = list.length > 7 ? 72 : 80;   // 여덟 개면 조금 좁혀 한 줄에
       list.forEach((s, i) => {
         const open = R.isUnlocked(state, s.id);
-        button('s_' + s.id, 60 + i * step, y, step - 6, 26, s.short, !open ? 'lk' : ui.preview === s.id ? 'on' : '', () => chooseSchedule(s.id));
+        const bx = 60 + i * step, bw = step - 6;
+        button('s_' + s.id, bx, y, bw, 26, X().icons ? '' : s.short, !open ? 'lk' : ui.preview === s.id ? 'on' : '', () => chooseSchedule(s.id));
+        if (X().icons) {
+          const dy = ui.press && ui.press.id === 's_' + s.id && ui.now < ui.press.until ? 2 : 0;
+          sicon(s.id, bx + 6, y + dy + 9, 1, open ? null : UIC.lockInk);
+          textC(s.short, bx + bw / 2 + 5, y + dy + 7, open ? COL.ink : UIC.lockInk, SMALL);
+        }
       });
     });
     hud();
@@ -597,6 +669,7 @@
     if (res.kind === 'sched') { sc.stage = 'do'; sc.beats = D.beats[res.id] || [['talk', '']]; sc.lastBeat = -1; sc.lastMark = -1; sc.marks = beatMarks(res, sc.beats.length); }
     else sc.stage = 'act';
     if (res.kind === 'sick') sc.line = C.lines.sick;
+    else if (res.kind === 'cold') sc.line = D.newsCards.coldLine;
     else if (res.kind === 'burnout') sc.line = C.lines.burnout;
     else if (res.rested) sc.line = C.lines.rest;
     else if (res.events.includes('burnout')) sc.line = C.lines.burnout;
@@ -619,6 +692,7 @@
   function resultSound(res) {
     if (res.events.includes('burnout') || res.events.includes('sick')) sfx('down');
     else if (res.kind !== 'sched') { /* 쉬는 날 */ }
+    else if (res.stars === 3 && ui.scene && feverState(ui.scene).start) sfx('fanfare');
     else if (res.stars) sfx(['fail', 'good', 'great'][res.stars - 1]);
     else if (res.lucky) sfx('good');
     else if (!res.rested) sfx('daily');
@@ -798,7 +872,7 @@
     const kind = res ? res.kind : sc.next.kind;
     const id = res ? res.id : sc.next.id;
     const place = kind === 'sched' ? R.SCHED[id].place : 'bed';
-    const title = kind === 'sick' ? '앓아눕기' : kind === 'burnout' ? '번아웃' : R.SCHED[id].name;
+    const title = kind === 'sick' ? '앓아눕기' : kind === 'burnout' ? '번아웃' : kind === 'cold' ? '감기로 쉬기' : R.SCHED[id].name;
     if (!tall) bg(place, ui.now);
 
     // 움직임은 320 x 180 기준으로 계산하고, 가로 화면에서는 2배로 그립니다
@@ -840,7 +914,18 @@
     const say = beat && beat.say && beat.t > 120 ? beat.say : '';
     const fx = beat ? (cx, fy, k) => beatFx(!beat.ok && beat.t >= MARK_AT ? 'gloom' : beat.pose, cx, fy, k, beat.t) : null;
     const slots = (sx, sy, s, gap) => beatSlots(sc, sx, sy, s, gap);
-    if (tall) return phone.watch({ sc, res, place, title, x, y, dir, flip, walk, say, fx, slots });
+    const fv = feverState(sc);
+    if (tall) {
+      // 폰: 구경 장면(240 x 180) 위에 같은 손맛을 1배로
+      const juice = () => {
+        if (fv.on) feverLayer(fv, sc, 240, 180, 1);
+        if (sc.stage === 'act' && res.stars && X().flash) starPop(res.stars, sc.t, 120, 63, 1);
+        if (sc.stage === 'act' && X().floatNums) floatGains(res, sc.t, x - 40, 98, 22);
+        if (sc.stage === 'act' && X().flash) flashLayer(res, sc.t, 240, 180);
+        if (fv.on && fv.start && sc.stage === 'act') feverBanner(sc.t, 120, 64);
+      };
+      return phone.watch({ sc, res, place, title, x, y, dir, flip, walk, say, fx, slots, juice });
+    }
     S.character(g, x * 2, y * 2, dir, flip, 2, walk);
     if (fx) fx(x * 2, y * 2, 2);
     if (say) bubble(x * 2, 118, say);
@@ -859,6 +944,7 @@
       button('rest', 196, 168, 120, 24, '쉬게 하기', 'go', () => resolveScene(true));
       button('keep', 324, 168, 120, 24, '그대로 하기', '', () => resolveScene(false));
     }
+    if (fv.on) feverLayer(fv, sc, WW, 300, 2);
     if (sc.stage === 'act') {
       bubble(320, 118, sc.line);
       if (res.stars) {
@@ -874,6 +960,7 @@
         const drop = Math.max(0, 16 - Math.floor(sc.t / 10));
         paper(240, 58 - drop, 160, 38, bgc);
         textC(label, 320, 66 - drop, res.stars === 1 ? COL.paper : COL.ink, BIG);
+        if (X().flash) starPop(res.stars, sc.t, 320, 40 - drop, 3);
       } else if (res.low) {
         dark(200, 58, 240, 22, '지쳐서 절반만 늘었어요', COL.go);
       }
@@ -888,27 +975,118 @@
         const w = width(t) + 20;
         dark(632 - w, 328, w, 24, t, COL.on);
       }
+      if (X().floatNums) floatGains(res, sc.t, x * 2, 196, 40, BIG);
+      if (X().flash) flashLayer(res, sc.t, WW, WH);
     }
+    if (fv.on && fv.start && sc.stage === 'act') feverBanner(sc.t, 150, 210, BIG);
     hud();
+  }
+
+  // ───────── [밤작업 12/18] 한 주 구경 손맛 ─────────
+  // 오른 능력이 머리 위에서 하나씩 떠올라 사라집니다. 대성공이면 노란색
+  function floatGains(res, t, cx, top, rise, font) {
+    const keys = Object.keys(res.gains).filter(k => res.gains[k] > 0);
+    const gap = font === BIG ? 130 : 64;   // 여럿이면 옆으로 나란히
+    const maxX = tall ? 240 : WW, half = (font === BIG ? 60 : 30);
+    keys.forEach((k, j) => {
+      const tt = t - 150 - j * 160, LIFE = 1100;
+      const x = Math.max(half, Math.min(maxX - half, cx + Math.round((j - (keys.length - 1) / 2) * gap)));
+      if (tt < 0 || tt > LIFE) return;
+      const p = tt / LIFE, e = 1 - Math.pow(1 - p, 2);
+      const a = D.abilities.find(v => v.id === k);
+      g.globalAlpha = p > 0.75 ? (1 - p) / 0.25 : 1;
+      outlined(a.name + ' +' + R.gainShow(res.gains[k]), x, top - Math.round(e * rise), res.stars === 3 ? COL.on : lighten(a.color), font);
+      g.globalAlpha = 1;
+    });
+  }
+  const lighten = c => { const n = parseInt(c.slice(1), 16), f = v => Math.min(255, Math.round(v + (255 - v) * 0.45)); return 'rgb(' + f(n >> 16) + ',' + f((n >> 8) & 255) + ',' + f(n & 255) + ')'; };
+  // 대성공: 흰빛 한 번. 실패는 흔들림(draw 에서)
+  function flashLayer(res, t, w, h) {
+    if (res.stars === 3 && t < 220) { g.globalAlpha = 0.75 * (1 - t / 220); rect(0, 0, w, h, '#ffffff'); g.globalAlpha = 1; }
+  }
+  // 결과 표시 위로 별이 하나씩 튀어나옵니다(별 수 = 결과)
+  function starPop(n, t, cx, y, k) {
+    for (let i = 0; i < 3; i++) {
+      const tt = t - 120 - i * 130;
+      const sx = cx + (i - 1) * 12 * k - Math.round(2.5 * k);
+      if (i >= n) { icon('star', sx, y, '#5a5488', k); continue; }
+      if (tt < 0) continue;
+      const jump = tt < 260 ? Math.round(Math.sin(tt / 260 * Math.PI) * 5 * k) : 0;
+      icon('star', sx, y - jump, COL.on, k);
+    }
+  }
+  // 실패한 결과가 나올 때 화면이 잠깐 흔들립니다
+  function shakeOffset() {
+    const sc = ui.scene;
+    if (!X().flash || !state || state.phase !== 'watch' || !sc || sc.stage !== 'act' || !sc.res || sc.res.stars !== 1 || sc.t > 320) return 0;
+    return Math.round(Math.sin(sc.t / 22) * 4 * (1 - sc.t / 320));
+  }
+  // FEVER: 이번 주에 대성공이 두 번 연달아 나면 시작, 실패가 나오면 끝. 보여 주기만 합니다(수치는 그대로)
+  function feverState(sc) {
+    const out = { on: false, start: false };
+    if (!X().fever || !state.run) return out;
+    const log = state.run.log;
+    const shown = sc.res && (sc.stage === 'act' || sc.stage === 'exit') ? log.length : log.length - (sc.res ? 1 : 0);
+    let streak = 0, on = false;
+    for (let i = 0; i < shown; i++) {
+      const r = log[i];
+      if (!r.stars) continue;
+      const was = on;
+      if (r.stars === 3) { streak++; if (streak >= 2) on = true; }
+      else { streak = 0; if (r.stars === 1) on = false; }
+      if (i === shown - 1) out.start = on && !was && sc.res === r;
+    }
+    out.on = on;
+    return out;
+  }
+  // 화면 위아래 무지개 띠와 반짝이, 왼쪽 위 FEVER 표
+  function feverLayer(fv, sc, w, h, k) {
+    const cols = ['#ff6a8a', '#ffb84a', '#ffe66a', '#6ae8a0', '#6ac8ff', '#b88aff'];
+    const off = Math.floor(ui.now / 90);
+    for (let i = 0; i < w; i += 8 * k / 2) rect(i, 0, 8 * k / 2, 3 * k / 2, cols[(Math.floor(i / (8 * k / 2)) + off) % 6]);
+    for (let i = 0; i < 14; i++) {
+      const sx = (i * 97 + off * 3) % w, sy = 40 * k / 2 + (i * 61 + off * 2) % (h - 60 * k / 2);
+      rect(sx, sy, k, k, cols[i % 6]);
+    }
+    const bx = tall ? 160 : 112, by = tall ? 28 : 38;
+    const c = cols[off % 6];
+    if (tall) { rect(bx, by, 74, 14, UIC.line); textC('FEVER!', bx + 37, by + 2, c); }
+    else { rect(bx, by, 96, 20, UIC.line); frame(bx, by, 96, 20, c); textC('FEVER!', bx + 48, by + 5, c); }
+  }
+  // FEVER 가 막 시작된 날: 가운데 큰 글씨
+  function feverBanner(t, cx, y, font) {
+    if (t > 1300) return;
+    const cols = ['#ff6a8a', '#ffb84a', '#ffe66a', '#6ae8a0', '#6ac8ff', '#b88aff'];
+    const s = Math.min(1, t / 160);
+    g.globalAlpha = t > 1000 ? (1300 - t) / 300 : 1;
+    outlined('FEVER TIME!', cx, y + Math.round((1 - s) * 20), cols[Math.floor(t / 80) % 6], font);
+    g.globalAlpha = 1;
   }
 
   // ───────── 달 끝 결과와 상태 ─────────
   function newsLines() {
     const out = [];
     const gained = state.fans - state.run.fans;
-    out.push({ t: '팬 +' + R.fmtFans(gained) });
+    // ic: 줄 앞 아이콘과 색 (newsStep 이 켜져 있을 때)
+    out.push({ t: '팬 +' + R.fmtFans(gained), ic: ['star', '#e8a020'] });
     const great = state.run.log.filter(r => r.stars === 3).length;
     const fail = state.run.log.filter(r => r.stars === 1).length;
-    if (great) out.push({ t: '대성공 ' + great + '번', c: '#1f7a6a' });
-    if (fail) out.push({ t: '실패 ' + fail + '번', c: '#44508c' });
+    if (great) out.push({ t: '대성공 ' + great + '번', c: '#1f7a6a', ic: ['star', '#ffd66b'] });
+    if (fail) out.push({ t: '실패 ' + fail + '번', c: '#44508c', ic: ['drop', '#6a8ad8'] });
     for (const n of state.run.news) {
-      if (n.type === 'comebackNow') out.push({ t: '이번 주는 컴백!', c: '#b8402a' });
-      if (n.type === 'comebackNext') out.push({ t: D.comeback.lead + '주 뒤에 컴백해요!', c: '#b8402a' });
-      if (n.type === 'unlock') out.push({ t: R.SCHED[n.id].short + ' 스케줄이 열렸어요', c: '#1f7a6a' });
-      if (n.type === 'sick') out.push({ t: '앓아누웠어요' });
-      if (n.type === 'burnout') out.push({ t: '번아웃이 왔어요 (' + state.burnouts + '번째)' });
+      if (n.type === 'comebackNow') out.push({ t: '이번 주는 컴백!', c: '#b8402a', ic: ['mic', '#ff7aa8'] });
+      if (n.type === 'comebackNext') out.push({ t: D.comeback.lead + '주 뒤에 컴백해요!', c: '#b8402a', ic: ['mic', '#ff7aa8'] });
+      if (n.type === 'unlock') out.push({ t: R.SCHED[n.id].short + ' 스케줄이 열렸어요', c: '#1f7a6a', ic: ['up', '#5fd0bd'] });
+      if (n.type === 'sick') out.push({ t: '앓아누웠어요', ic: ['drop', '#6a8ad8'] });
+      if (n.type === 'burnout') out.push({ t: '번아웃이 왔어요 (' + state.burnouts + '번째)', ic: ['drop', '#6a8ad8'] });
     }
     return out;
+  }
+  // 소식 i 번째 줄이 보일 때인가(막대가 거의 다 찰 무렵부터 한 줄씩). 0 ~ 1 은 나타나는 중
+  function newsShown(i) {
+    if (!X().newsStep) return 1;
+    const t = resultClock() - (barEnd() - 500) - i * 180;
+    return Math.max(0, Math.min(1, t / 160));
   }
 
   // 상태 창과 주 결과: 스케줄 짜기처럼 위쪽에 방과 키가 보입니다
@@ -961,8 +1139,11 @@
     if (tall) return phone.stats(withDelta);
     backdrop(0, 0, WW, WH);
     band(250);
-    dark(8, 8, withDelta ? 120 : 80, 22, withDelta ? '이번 주 결과' : '상태');
-    if (!withDelta) dark(8, 36, 120, 22, '친밀도 ' + R.affinityOf(state), '#ff9ac0');
+    if (!withDelta && X().profile) profileHead();
+    else {
+      dark(8, 8, withDelta ? 120 : 80, 22, withDelta ? '이번 주 결과' : '상태');
+      if (!withDelta) dark(8, 36, 120, 22, '친밀도 ' + R.affinityOf(state), '#ff9ac0');
+    }
     D.abilities.forEach((a, i) => {
       const y = 146 + i * 26;
       icon('gem', 12, y + 1, a.color);
@@ -978,10 +1159,19 @@
       textC('이번 주 소식', 488, 148);
       rect(352, 166, 272, 1, COL.mute);
       let y = 174;
-      for (const n of newsLines()) {
-        for (const line of wrap(n.t, 264)) { if (y > 296) break; text(line, 354, y, n.c); y += 15; }
-        y += 5;
-      }
+      newsLines().forEach((n, i) => {
+        const p = newsShown(i);
+        const ix = X().newsStep ? 16 : 0;
+        if (p > 0) {
+          g.globalAlpha = p;
+          const dx = Math.round((1 - p) * 12);
+          if (ix && n.ic) icon(n.ic[0], 354 + dx, y + 1, n.ic[1], 2);
+          let yy = y;
+          for (const line of wrap(n.t, 264 - ix)) { if (yy > 296) break; text(line, 354 + ix + dx, yy, n.c); yy += 15; }
+          g.globalAlpha = 1;
+        }
+        y += wrap(n.t, 264 - ix).length * 15 + 5;
+      });
       const cb = state.comeback && state.comeback.week === state.week;
       button('next', 524, 8, 108, 24, cb ? '컴백 무대로' : state.week >= D.rules.weeks ? '5년의 끝' : '다음 주', 'go', () => {
         R.afterResult(state);
@@ -993,6 +1183,24 @@
       button('close', 524, 8, 108, 24, '닫기', 'go', () => { ui.showStatus = false; });
     }
     hud();
+  }
+
+  // [밤작업 12/18] 상태 화면 머리: '○○ 프로필', 친밀도 하트 막대, 지금까지의 기록(profile)
+  function profileHead() {
+    dark(8, 8, Math.max(120, width(callName() + ' 프로필') + 40), 22, callName() + ' 프로필');
+    const af = R.affinityOf(state);
+    dark(8, 36, 190, 22);
+    icon('heart', 14, 42, '#ff7aa8');
+    text('친밀도', 28, 41, COL.paper);
+    gauge(66, 44, 90, af, '#ff7aa8');
+    text(String(Math.floor(af)), 162, 41, '#ff9ac0');
+    const lines = [
+      '함께한 지 ' + state.week + '주',
+      '컴백 ' + state.comebacks.length + '번' + (state.comebacks.length ? ', 최고 ' + Math.min.apply(null, state.comebacks.map(c => c.rank)) + '위' : ''),
+      '연말 수상 ' + (state.awardsWon || 0) + '개, 대성공 ' + (state.greats || 0) + '번'
+    ];
+    dark(436, 42, 196, 62);
+    lines.forEach((l, i) => text(l, 448, 49 + i * 15, i ? COL.paper : COL.on));
   }
 
   // 아직 안 한 컨셉 가운데 조건에 가장 가까운 두 개
@@ -1050,31 +1258,54 @@
       textC((ui.pickPage + 1) + ' / ' + pages, 320, 336, COL.paper);
     }
     button('comeback', 230, 284, 180, 32, '이 컨셉으로 컴백', 'go', () => {
-      R.doComeback(state, list[ui.pickIdx]);
-      save();
+      extra.startStage(list[ui.pickIdx]);
     });
   }
+
+  // [밤작업 12/18] 순위가 10위부터 한 칸씩 올라가다 멈춥니다(rankRoll). 누르면 바로 멈춤
+  function rankRoll(rec) {
+    if (!X().rankRoll) return { rank: rec.rank, done: true, t: 9999 };
+    if (!ui.stageAnim || ui.stageAnim.week !== rec.week) ui.stageAnim = { week: rec.week, t0: ui.now, last: 11 };
+    const t = ui.now - ui.stageAnim.t0;
+    let at = 300, r = 10;
+    while (r > rec.rank) { const gap = 70 + (10 - r) * 14 + (r - rec.rank <= 2 ? 160 : 0); if (t < at + gap) break; at += gap; r--; }
+    const done = r === rec.rank && t >= at;
+    if (r !== ui.stageAnim.last) { ui.stageAnim.last = r; if (!done && t >= 300) sfx('roll'); }
+    return { rank: r, done, t: t - at };
+  }
+  const skipRoll = () => { if (ui.stageAnim) ui.stageAnim.t0 = ui.now - 99999; };
 
   function drawStage() {
     if (tall) return phone.stage();
     const rec = state.comebacks[state.comebacks.length - 1];
     const c = R.ENDING[rec.id];
+    const rr = rankRoll(rec);
     bg('stage', ui.now);
     const beat = Math.floor(ui.now / 280);
     who(104, 292 - (beat % 2) * 8, ['front', 'side', 'back', 'side'][beat % 4], beat % 4 === 3);
+    if (rr.done && rec.rank <= 3) for (let i = 0; i < 60; i++) rect((i * 83) % WW, (i * 47 + Math.floor(ui.now / 40)) % 300, 4, 4, ['#ffd66b', '#ff9a5c', '#5fd0bd', '#d8508f'][i % 4]);
     dark(8, 8, Math.max(260, width(c.name + ' 컴백 무대') + 24), 22, c.name + ' 컴백 무대');
     paper(192, 56, 424, 230);
     textC('음악방송', 404, 72);
-    textC(rec.rank + '위!', 404, 104, '#b8402a', BIG);
-    textC('무대 점수 ' + rec.score + '점', 404, 152, COL.mute);
-    textC('팬 +' + R.fmtFans(rec.fans), 404, 182);
-    textC('"' + rec.comment + '"', 404, 232);
+    const bounce = rr.done && rr.t < 300 ? Math.round(Math.sin(rr.t / 300 * Math.PI) * 10) : 0;
+    textC(rr.rank + '위' + (rr.done ? '!' : ''), 404, 104 - bounce, rr.done ? '#b8402a' : COL.mute, BIG);
+    if (rr.done && rec.rank === 1) { icon('cup', 330, 100, '#e8a020', 3); icon('cup', 462, 100, '#e8a020', 3); }
+    if (rr.done) {
+      g.globalAlpha = Math.min(1, rr.t / 250);
+      textC('무대 점수 ' + rec.score + '점' + bonusText(rec), 404, 152, COL.mute);
+      textC('팬 +' + R.fmtFans(rec.fans), 404, 182);
+      textC('"' + rec.comment + '"', 404, 232);
+      g.globalAlpha = 1;
+    } else hit('rollSkip', 192, 56, 424, 230, skipRoll);
     button('stageNext', 488, 328, 144, 28, state.week >= D.rules.weeks ? '5년의 끝' : '다음 주', 'go', () => {
       R.nextMonth(state);
       save();
     });
     hud();
   }
+
+  // 미니게임으로 더하고 뺀 몫 (켜고 했을 때만)
+  const bonusText = rec => rec.bonus == null ? '' : ' (미니게임 ' + (rec.bonus >= 0 ? '+' : '') + Math.round(rec.bonus * 100) + '%)';
 
   // ───────── 엔딩 ─────────
   function drawEnding(id, comebacks, fans, preview) {
@@ -1086,7 +1317,17 @@
     who(320, 188, 'front', false, 4);
 
     dark(16, 200, 608, 152);
-    text(t.name, 28, 210, COL.on);
+    if (X().endSummary) {   // 이름표, 도감 기록 표, 5년 요약(밤작업 12/18)
+      const nw = width(t.name) + 24;
+      rect(24, 204, nw + 2, 22, UIC.line); rect(25, 205, nw, 20, t.color); rect(25, 205, nw, 1, 'rgba(255,255,255,.4)');
+      text(t.name, 37, 210, '#fffdf5');
+      if (!preview) {
+        paper(484, 206, 128, 20, '#fff4c8');
+        icon('cup', 492, 211, '#e8a020', 2);
+        text('도감에 기록됨', 508, 210, COL.ink);
+        t.summary += ', 연말 수상 ' + (state.awardsWon || 0) + '개, 대성공 ' + (state.greats || 0) + '번';
+      }
+    } else text(t.name, 28, 210, COL.on);
     let y = 236;
     t.lines.forEach(line => { wrap(line, 584).forEach(l => { text(l, 28, y, COL.paper); y += 15; }); y += 3; });
     text(t.summary, 28, 330, COL.teal);
@@ -1105,6 +1346,7 @@
     ui.hits = [];
     g.imageSmoothingEnabled = false;
     extra.record();
+    if (ui.screen === 'game') extra.checkAch();
     if (ui.screen === 'title') drawTitle();
     else if (ui.screen === 'dex') extra.dex(tall);
     else if (ui.screen === 'preview') {
@@ -1118,19 +1360,39 @@
       if (R.isBirthday(state)) drawBirthday();
       else if (R.giftReady(state) && !ui.showPlan && !ui.showStatus && !ui.showGift) drawGift();
       else if (state.outing && !ui.showPlan && !ui.showStatus && !ui.showGift) extra.outing(tall);
+      else if (state.card && !ui.showPlan && !ui.showStatus && !ui.showGift) extra.newsCard(tall);
       else if (ui.showGift) extra.giftMenu(tall);
       else if (ui.showPlan) drawPlan(); else if (ui.showStatus) drawStats(false); else drawHome();
-    } else if (state.phase === 'watch') drawWatch();
-    else if (state.phase === 'result') drawStats(true);
-    else if (state.phase === 'pick') drawPick();
+    } else if (state.phase === 'watch') {
+      const sh = shakeOffset();
+      g.save(); g.translate(sh, 0); drawWatch(); g.restore();
+    } else if (state.phase === 'result') drawStats(true);
+    else if (state.phase === 'pick') { if (ui.mini) extra.mini(tall); else drawPick(); }
     else if (state.phase === 'stage') drawStage();
     else if (state.phase === 'ending') drawEnding(state.ending, state.comebacks.length, state.fans, false);
     screenSound();
+    fadeLayer();
+    extra.achBanner(tall);
 
     if (ui.toast && ui.now < ui.toast.until) {
       const w = width(ui.toast.msg) + 16;
       dark(canvas.width / 2 - w / 2, tall ? 156 : 280, w, tall ? 18 : 22, ui.toast.msg, COL.on);
     }
+  }
+
+  // [밤작업 12/18] 화면이 바뀌면 0.24초 동안 어둠에서 밝아집니다(fade)
+  let fadeKey = '', fadeAt = -1000;
+  function fadeLayer() {
+    const s = state;
+    const k = ui.screen + (ui.screen === 'game' && s ? s.phase + ui.showPlan + ui.showStatus + ui.showGift +
+      (s.ceremony ? 'c' : '') + (ui.mini ? 'm' : '') + (s.outing ? 'o' : '') + (s.card ? 'n' : '') + (vacationPending() ? 'v' : '') +
+      (s.phase === 'home' && (R.isBirthday(s) || R.giftReady(s)) ? 'b' : '') : '');
+    if (k !== fadeKey) { if (fadeKey) fadeAt = ui.now; fadeKey = k; }
+    const t = ui.now - fadeAt, F = 240;
+    if (!X().fade || t >= F) return;
+    g.globalAlpha = 1 - t / F;
+    rect(0, 0, canvas.width, canvas.height, '#0b0920');
+    g.globalAlpha = 1;
   }
 
   // 화면이 바뀌는 순간의 소리: 주 결과, 컴백 무대, 시상식, 생일, 선물, 엔딩
@@ -1140,14 +1402,18 @@
     if (vacationPending()) return cue('vac' + w);
     if (s.phase === 'home' && s.ceremony) {
       const c = s.ceremony, n = c.awards.length, st = Math.min(ui.cerStep || 0, n + 1);
+      const flipping = X().awardFlip && st >= 1 && st <= n && ui.now - (ui.cerAt == null ? -1e9 : ui.cerAt) < 520;
+      if (flipping) return cue('cer' + c.week + '-' + st + 'f', 'flip');
       return cue('cer' + c.week + '-' + st, st === 0 ? 'result' : st <= n ? (c.awards[st - 1].won ? 'award' : 'miss') : 'fanfare');
     }
     if (s.phase === 'home' && R.isBirthday(s)) return cue('bday' + w, 'birthday');
     if (s.phase === 'home' && R.giftReady(s)) return cue('ugift' + w, 'birthday');
     if (s.phase === 'home' && s.outing) return cue('outing' + w, 'gift');
+    if (s.phase === 'home' && s.card) return cue('card' + w, s.card.id === 'cold' || s.card.id === 'allnight' ? 'miss' : 'news');
     if (s.phase === 'result') return cue('result' + w);   // 소리는 막대가 다 찬 뒤(abilityBar)
     if (s.phase === 'stage') {
       const rec = s.comebacks[s.comebacks.length - 1];
+      if (rec && !rankRoll(rec).done) return cue('stageRoll' + w);   // 순위가 멈출 때 울립니다
       return cue('stage' + w, rec && rec.rank <= 3 ? 'fanfare' : 'result');
     }
     if (s.phase === 'ending') return cue('ending', 'ending');
@@ -1158,6 +1424,8 @@
     ui.now += dt;
     if (ui.screen !== 'game' || !state) return;
     if (state.phase !== 'ending' && !document.hidden && ui.now - ui.lastInput < 60000) state.playMs += dt;
+    rollFans(dt);
+    if (ui.mini) extra.miniUpdate(dt);
     if (state.phase === 'watch') updateScene(dt);
   }
 
@@ -1172,7 +1440,7 @@
       const h = ui.hits[i];
       if (x >= h.x && x < h.x + h.w && y >= h.y && y < h.y + h.h) {
         // 자기 소리가 따로 있는 것(칭찬, 말 걸기, 선물 주기...)은 딸깍 소리를 빼서 겹치지 않게
-        const own = ['screen', 'setting', 'skipAnim', 'bubble', 'outing'].includes(h.id) || /^(give_|vac_)/.test(h.id) || (h.id === 'praise' && !state.praised);
+        const own = ['screen', 'setting', 'skipAnim', 'bubble', 'outing', 'mini_tap', 'news_ok', 'news_yes', 'news_no'].includes(h.id) || /^(give_|vac_)/.test(h.id) || (h.id === 'praise' && !state.praised);
         if (!own) sfx('tap');
         ui.press = { id: h.id, until: ui.now + 130 };
         h.fn();
@@ -1206,12 +1474,12 @@
     g = canvas.getContext('2d');
     extra = window.ExtraUI({
       D, C, R, S, ui, COL, BIG, SMALL, SAVE_KEY, rect, text, textC, wrap, dark, paper, hit, button, toast, save,
-      g: () => g, state: () => state, band, bg, who, backdrop, trim, icon, diamond
+      g: () => g, state: () => state, band, bg, who, backdrop, trim, icon, diamond, outlined
     });
     phone = window.PhoneUI({
       D, C, R, S, ui, COL, BIG, DAYS, rect, text, textC, wrap, width, dark, paper, hit, button, gauge, act,
       g: () => g, state: () => state, SMALL, callName, toast, dateText, openPlan, previewLines, newsLines, nearList,
-      abilityBar, resultDone, skipResult, backdrop, trim, icon, diamond, logo
+      abilityBar, resultDone, skipResult, backdrop, trim, icon, diamond, logo, shownFans, fansRolling, newsShown, outlined, rankRoll, skipRoll
     });
     fit();
     window.addEventListener('resize', fit);

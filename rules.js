@@ -94,6 +94,65 @@
     bond(state, T.affinity.gift);
   }
 
+  // ───────── 소식 카드 [기획 제안 24] (밤작업 12/18) ─────────
+  // 새 주가 시작될 때 가끔 한 장. 시상식, 외출, 생일처럼 다른 일이 있는 주에는 나오지 않습니다
+  const cardOf = id => D.newsCards.list.find(c => c.id === id);
+  function tryCard(state) {
+    const N = D.newsCards;
+    if (!N || !D.extras || !D.extras.newsCards || state.card || state.ceremony || state.outing) return;
+    if (isBirthday(state) || giftReady(state)) return;
+    if (state.lastCard && state.week - state.lastCard < N.gap) return;
+    if (rng() >= N.chance) return;
+    const c = N.list[Math.floor(rng() * N.list.length)];
+    state.card = { id: c.id, week: state.week, fans: cardFans(state, c) };
+  }
+  function cardFans(state, c) {
+    let f = c.fans || 0;
+    for (const k in (c.per || {})) f += c.per[k] * state.stats[k];
+    return Math.round(f / 100) * 100;
+  }
+  // 카드에 적힌 효과 글
+  function cardEffect(state) {
+    const card = state.card, c = cardOf(card.id), out = [];
+    if (c.choice) return ['수락하면 이번 주 하루가 예능', '거절하면 기분 ' + c.declineMood];
+    if (card.fans) out.push('팬 +' + fmtFans(card.fans));
+    if (c.mood) out.push('기분 ' + (c.mood > 0 ? '+' : '') + c.mood);
+    if (c.stamina) out.push('체력 ' + (c.stamina > 0 ? '+' : '') + c.stamina);
+    if (c.affinity) out.push('친밀도 +' + c.affinity);
+    if (c.rest) out.push('이번 주 첫날은 쉬어요');
+    return [out.join(', ')];
+  }
+  // 카드 넘기기. accept 는 섭외 수락 여부. 키의 한마디를 돌려줍니다
+  function takeCard(state, accept) {
+    const card = state.card;
+    if (!card) return '';
+    const c = cardOf(card.id);
+    let line = c.line;
+    if (c.choice) {
+      if (accept) {
+        const day = Math.floor(rng() * R.slots);
+        state.booked = { week: state.week, day, id: c.sched };
+        applyBooking(state);
+      } else { state.mood = clamp(state.mood + c.declineMood, 0, 100); line = c.noLine; }
+    } else {
+      state.fans += card.fans || 0;
+      if (c.mood) state.mood = clamp(state.mood + c.mood, 0, 100);
+      if (c.stamina) state.stamina = clamp(state.stamina + c.stamina, 0, 100);
+      if (c.affinity) bond(state, c.affinity);
+      for (let i = 0; i < (c.rest || 0); i++) state.restQueue.push('cold');
+    }
+    state.cards = (state.cards || []).concat(c.id);
+    state.lastCard = state.week;
+    state.card = null;
+    return line;
+  }
+  // 섭외가 잡힌 날은 그 스케줄로 고정
+  const bookedDay = state => state.booked && state.booked.week === state.week ? state.booked.day : -1;
+  function applyBooking(state) {
+    const d = bookedDay(state);
+    if (d >= 0) state.plan[d] = state.booked.id;
+  }
+
   // 부를 이름에 따른 타고난 능력. 새 게임 첫 주에 한 번만
   function applyTrait(state, nick) {
     if (state.trait || state.week !== 1) return;
@@ -236,6 +295,9 @@
     if (next.kind === 'sick') {
       state.restQueue.shift();
       state.stamina = R.sickRestStamina;
+    } else if (next.kind === 'cold') {   // 소식 카드 '감기': 하루 쉬며 체력 조금
+      state.restQueue.shift();
+      state.stamina = clamp(state.stamina + 10, 0, 100);
     } else if (next.kind === 'burnout') {
       state.restQueue.shift();
       const v = state.vacation && state.vacation.id ? D.vacations.find(x => x.id === state.vacation.id) : null;
@@ -286,6 +348,9 @@
         bond(state, T.affinity.collapse);
       }
     }
+    // 도전과제용 기록(밤작업 12/18): 해 본 스케줄, 대성공 수
+    if (res.id) { state.did = state.did || {}; state.did[res.id] = 1; }
+    if (res.stars === 3) state.greats = (state.greats || 0) + 1;
     state.run.log.push(res);
     state.slot++;
     return res;
@@ -347,12 +412,14 @@
     else nextMonth(state);
   }
 
-  function doComeback(state, id) {
-    const score = stageScore(state, id);
+  // bonus: 미니게임 결과(-0.1 ~ +0.1). 없으면 0
+  function doComeback(state, id, bonus) {
+    const score = stageScore(state, id) * (1 + (bonus || 0));
     const rank = rankOf(score);
     const fans = D.comeback.rankFans[rank - 1];
     const group = D.comeback.comments[rank <= 3 ? 0 : rank <= 7 ? 1 : 2];
     const rec = { week: state.week, id, rank, score: Math.round(score), fans, comment: group[Math.floor(rng() * group.length)] };
+    if (bonus != null) rec.bonus = bonus;
     state.fans += fans;
     state.comebacks.push(rec);
     state.lastComeback = state.week;
@@ -376,6 +443,7 @@
     state.phase = 'home';
     tryOuting(state);
     if (weekHas(state.week, 12, 31) && state.ceremonyWeek !== state.week) state.ceremony = makeCeremony(state);
+    tryCard(state);
   }
 
   // 연말 시상식과 콘서트. 12월 31일이 든 주가 시작될 때 열립니다
@@ -403,6 +471,7 @@
     state.mood = clamp(state.mood + c.wins * D.awards.winMood, 0, 100);
     bond(state, c.wins * 0.5);
     state.awardsWon = (state.awardsWon || 0) + c.wins;
+    state.awardNames = (state.awardNames || []).concat(c.awards.filter(a => a.won).map(a => a.name));
     state.yearStart = { week: state.week, fans: state.fans };
     state.ceremonyWeek = state.week;
     state.ceremony = null;
@@ -411,6 +480,7 @@
   function fillLast(state) {
     if (!state.lastPlan || !state.lastPlan.every(Boolean)) return false;
     state.plan = state.lastPlan.slice();
+    applyBooking(state);
     return true;
   }
 
@@ -445,6 +515,7 @@
   }
 
   window.Rules = {
+    tryCard, takeCard, cardEffect, cardOf, bookedDay,
     AB, gainOf, applyTrait, giveGift, chooseVacation, makeCeremony, finishCeremony, tryOuting, takeOuting, SCHED, ENDING, CONCEPTS,
     setRng: f => { rng = f; },
     abName, abShow, gainShow, fmtFans, dateLabel, weekHas, newState, isUnlocked, lockText, canStart, praise,

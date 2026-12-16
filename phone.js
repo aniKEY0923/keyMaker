@@ -26,8 +26,8 @@
       h.icon('heart', 92, y + 4, '#ff7aa8');
       text('기분', 104, y + 3, COL.paper);
       gauge(127, y + 6, 40, s.mood, s.mood <= D.temp.careMood ? '#ff5a4a' : COL.teal);
-      const f = R.fmtFans(s.fans);
-      text(f, 228 - width(f), y + 3, COL.on);
+      const f = R.fmtFans(h.shownFans());
+      text(f, 228 - width(f), y + 3, h.fansRolling() ? '#fff0b8' : COL.on);
       h.icon('star', 215 - width(f), y + 4, COL.on);
     }
 
@@ -38,7 +38,7 @@
         const x = i < 4 ? 6 + i * 58 : 35 + (i - 4) * 58;
         const yy = y + (i < 4 ? 0 : 23);
         const id = s.plan[i];
-        paper(x, yy, 54, 20, i === selected ? COL.on : COL.paper);
+        paper(x, yy, 54, 20, i === selected ? COL.on : i === R.bookedDay(s) ? '#ffd0e0' : COL.paper);
         textC(id ? R.SCHED[id].short : h.DAYS[i], x + 27, yy + 4, id ? COL.ink : COL.mute, SMALL);
         if (fn) hit('week' + i, x, yy, 54, 20, () => fn(i));
       }
@@ -66,6 +66,7 @@
       button('continue', 60, 260, 120, 28, '이어하기', saved ? 'go' : 'lk', act.resume);
       button('dex', 60, 298, 120, 28, '도감', '', () => { ui.screen = 'dex'; });
       button('setting', 160, 388, 72, 24, act.soundLabel(), '', act.toggleSound);
+      if (D.extras && D.extras.minigame) button('minigame', 64, 388, 90, 24, act.miniLabel(), '', act.toggleMini);
       if (ui.confirmNew) {
         ui.hits = [];
         rect(0, 0, W, H, 'rgba(0,0,0,.6)');
@@ -184,6 +185,7 @@
         } else if (res.low) dark(40, 32, 160, 18, '지쳐서 절반만 늘었어요', COL.go);
         bubble(MID, 88, sc.line);
       }
+      if (v.juice) v.juice();
       panel();
       if (sc.stage === 'act') {
         let y = 200;
@@ -210,7 +212,12 @@
       S.character(g(), MID, 78 - Math.floor(ui.now / 600) % 2, 'front', false, 1);
       h.trim(0, 80, W);
       dark(6, 6, 80, 20, withDelta ? '이번 주 결과' : '상태');
-      if (!withDelta) dark(150, 6, 84, 20, '친밀도 ' + R.affinityOf(s), '#ff9ac0');
+      if (!withDelta && D.extras && D.extras.profile) {   // 친밀도 하트 막대(밤작업 12/18)
+        dark(130, 6, 104, 20);
+        h.icon('heart', 135, 11, '#ff7aa8', 1);
+        gauge(144, 12, 60, R.affinityOf(s), '#ff7aa8');
+        text(String(Math.floor(R.affinityOf(s))), 208, 9, '#ff9ac0');
+      } else if (!withDelta) dark(150, 6, 84, 20, '친밀도 ' + R.affinityOf(s), '#ff9ac0');
       D.abilities.forEach((a, i) => {
         const y = 88 + i * 19;
         h.icon('gem', 4, y + 1, a.color);
@@ -225,7 +232,17 @@
       rect(14, 227, 212, 1, COL.mute);
       let y = 232;
       if (withDelta) {
-        h.newsLines().forEach(n => wrap(n.t, 210).forEach(line => { if (y <= 336) { text(line, 15, y, n.c); y += 14; } }));
+        h.newsLines().forEach((n, i) => {
+          const p = h.newsShown(i), ix = D.extras && D.extras.newsStep ? 12 : 0;
+          const lines = wrap(n.t, 210 - ix);
+          if (p > 0) {
+            g().globalAlpha = p;
+            if (ix && n.ic && y <= 336) h.icon(n.ic[0], 14, y + 2, n.ic[1], 1);
+            lines.forEach((line, j) => { if (y + j * 14 <= 336) text(line, 15 + ix, y + j * 14, n.c); });
+            g().globalAlpha = 1;
+          }
+          y += lines.length * 14;
+        });
       } else {
         h.nearList().forEach(n => {
           text(n.c.name, 15, y, '#b8402a'); y += 15;
@@ -282,10 +299,17 @@
       dark(6, 6, 228, 18, c.name + ' 컴백 무대');
       panel();
       paper(24, 196, 192, 104);
-      textC(rec.rank + '위!', MID, 204, '#b8402a', BIG);
-      textC('음악방송 ' + rec.score + '점', MID, 236, COL.mute);
-      textC('팬 +' + R.fmtFans(rec.fans), MID, 254);
-      textC('"' + rec.comment + '"', MID, 276);
+      const rr = h.rankRoll(rec);
+      if (!rr.done) {   // 순위가 굴러가는 동안(밤작업 12/18)
+        textC(rr.rank + '위', MID, 230, COL.mute, BIG);
+        hit('rollSkip', 24, 196, 192, 104, h.skipRoll);
+      } else {
+        if (rec.rank <= 3) for (let i = 0; i < 24; i++) rect((i * 83) % W, (i * 47 + Math.floor(ui.now / 40)) % 170, 3, 3, ['#ffd66b', '#ff9a5c', '#5fd0bd', '#d8508f'][i % 4]);
+        textC(rec.rank + '위!', MID, 204 - (rr.t < 300 ? Math.round(Math.sin(rr.t / 300 * Math.PI) * 6) : 0), '#b8402a', BIG);
+        textC('음악방송 ' + rec.score + '점' + (rec.bonus != null ? ' (' + (rec.bonus >= 0 ? '+' : '') + Math.round(rec.bonus * 100) + '%)' : ''), MID, 236, COL.mute);
+        textC('팬 +' + R.fmtFans(rec.fans), MID, 254);
+        textC('"' + rec.comment + '"', MID, 276);
+      }
       hud(312);
       button('stageNext', 50, 348, 140, 28, s.week >= D.rules.weeks ? '5년의 끝' : '다음 주', 'go', act.nextWeek);
     }

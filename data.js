@@ -267,3 +267,59 @@ window.DATA.vacations = [
 
 // 연말 시상식과 콘서트 [2단계, 임시 수치]. 12월 31일이 든 주가 시작될 때
 window.DATA.awards = { grandRank: 3, fansGain: 150000, abilityMin: 35, affinity: 60, concertFans: 20000, winFans: 15000, winMood: 5 };
+
+// ───────── [밤작업 12/18] 켜고 끄기 ─────────
+// 밤사이 넣은 것들입니다. 마음에 안 들면 false 로 바꾸면 그것만 원래대로 돌아갑니다
+window.DATA.extras = {
+  fade: true,       // 화면이 바뀔 때 0.2초 어둡게 바뀌기
+  floatNums: true,  // 한 주 구경: 오른 능력이 머리 위로 떠오르기
+  flash: true,      // 한 주 구경: 대성공은 흰빛 번쩍 + 별 셋, 실패는 화면 흔들림
+  fanRoll: true,    // 아래 팬 숫자가 굴러 올라가기
+  newsStep: true,   // 주 결과: 소식이 아이콘과 함께 한 줄씩 나타나기
+  fever: true,      // 한 주에 대성공이 연달아 나면 FEVER! (보여 주기만, 수치는 그대로)
+  newsCards: true,  // 소식 카드 (기획 제안 24): 새 주가 시작될 때 가끔
+  achieve: true,    // 도전과제 12개 (기획 제안 38)
+  rankRoll: true,   // 컴백 무대: 순위가 10위부터 굴러 멈추기
+  awardFlip: true,  // 연말 시상식: 상 카드가 뒤집히기
+  icons: true,      // 스케줄 아이콘 (스케줄 짜기, 홈 요일 칸)
+  profile: true,    // 상태 화면을 '프로필' 모양으로, 친밀도 하트 막대
+  endSummary: true, // 엔딩: 5년 요약과 '도감에 기록됨'
+  vacThumbs: true,  // 번아웃 휴가: 카드마다 장면 작은 그림
+  minigame: true    // 컴백 무대 미니게임 (기획 제안 26, 27). 타이틀의 '미니게임' 버튼으로도 끌 수 있어요
+};
+
+// 소식 카드 [기획 제안 24, 수치와 글은 임시]. 새 주가 시작될 때 가끔 한 장. extra: true 는 밤작업에서 보탠 카드
+// fans: 늘어나는 팬, per: 능력 1(속값)마다 더 느는 팬, rest: 이번 주 첫날 쉬기, choice: 수락/거절
+window.DATA.newsCards = {
+  chance: 0.1, gap: 6,   // 새 주마다 10%, 카드 사이 6주 이상: 한 판에 15장 안팎
+  list: [
+    { id: 'viral',     title: '영상이 화제',      text: '예전 예능 클립이 다시 퍼지고 있어요.',     fans: 10000, per: { humor: 500 }, line: '이게 왜 지금 떠? ㅋㅋ' },
+    { id: 'casting',   title: '갑작스러운 섭외',  text: '이번 주 예능에서 급하게 섭외가 왔어요.',   choice: true, sched: 'variety', declineMood: -5, line: '갑자기? 좋아, 해 볼게!', noLine: '이번엔 쉴래... 미안.' },
+    { id: 'cold',      title: '감기',             text: '으슬으슬 감기 기운이 있어요.',             rest: 1, line: '콜록... 첫날은 쉴게.' },
+    { id: 'dinner',    title: '동료들과 밥',      text: '동료들이 밥 먹자고 불렀어요.',             mood: 20, line: '배부르다! 얘기도 실컷 했어.' },
+    { id: 'allnight',  title: '밤샘 촬영',        text: '촬영이 길어져 밤을 새웠어요.',             stamina: -15, fans: 12000, line: '졸려... 그래도 잘 나왔대.' },
+    { id: 'letter',    extra: true, title: '팬레터 한 상자', text: '회사로 팬레터가 한 상자 도착했어요.', mood: 10, affinity: 1, line: '하나하나 다 읽을 거야.' },
+    { id: 'challenge', extra: true, title: '챌린지 유행',    text: '춤 챌린지 영상이 유행하고 있어요.',   fans: 6000, per: { perf: 400 }, line: '다들 따라 하더라!' }
+  ],
+  coldLine: '콜록... 오늘은 쉴게.'
+};
+
+// 도전과제 12개 [기획 제안 38]. 판을 넘어 남습니다(도감과 같이). 글은 임시
+window.DATA.achievements = [
+  { id: 'first1',   name: '첫 1위',       desc: '컴백 무대에서 1위' },
+  { id: 'concert',  name: '단독 콘서트',  desc: '처음으로 단독 콘서트' },
+  { id: 'million',  name: '팬 100만',     desc: '팬이 100만 명' },
+  { id: 'grand',    name: '대상',         desc: '연말 시상식에서 올해의 가수상' },
+  { id: 'awards6',  name: '상 여섯',      desc: '서로 다른 상 여섯 가지 (여러 판을 합쳐도 돼요)' },
+  { id: 'safe',     name: '무사히 5년',   desc: '앓지도 번아웃도 없이 엔딩' },
+  { id: 'allSched', name: '스케줄 모두',  desc: '한 판에 모든 스케줄을 한 번씩' },
+  { id: 'great10',  name: '별 셋 열 번',  desc: '한 판에 대성공 10번' },
+  { id: 'oneWell',  name: '한 우물',      desc: '한 능력을 1000까지' },
+  { id: 'perfect',  name: '완벽한 무대',  desc: '컴백 미니게임에서 신호 다섯 번 모두 맞춤' },
+  { id: 'half',     name: '엔딩 절반',    desc: '엔딩 11개를 만나기' },
+  { id: 'allEnd',   name: '엔딩 모두',    desc: '엔딩 22개를 모두 만나기' }
+];
+
+// 컴백 무대 미니게임 [기획 제안 26, 27]. 박자에 맞춰 누르는 포즈 신호 다섯 번, 15초 안팎
+// 맞춘 수에 따라 무대 점수 -10% ~ +10% (다섯 번 다 맞추면 +10%, 하나도 못 맞추면 -10%). 타이틀에서 끌 수 있고, 끄면 늘 0%
+window.DATA.minigame = { signals: 5, first: 2000, gap: 2600, approach: 1100, window: 230, outro: 1500, bonus: 0.1 };
