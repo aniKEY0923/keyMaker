@@ -161,7 +161,7 @@
       const s = st();
       const { sc, res } = v;
       scene(v.place);
-      S.character(g(), v.x - 40, v.y, v.dir, v.flip, 1);
+      S.character(g(), v.x - 40, v.y, v.dir, v.flip, 1, v.walk);
       const d = R.dateLabel(s.week);
       dark(6, 6, 228, 18, d.week + '주 ' + h.DAYS[sc.index % 7] + ' ' + v.title);
       hit('screen', 0, 0, W, VIEW, act.next);

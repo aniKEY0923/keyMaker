@@ -434,7 +434,8 @@
   }
 
   // ───────── 한 달 구경 ─────────
-  const ENTER_MS = 350, CARE_MS = 3200, ACT_MS = 1500;
+  // 왼쪽에서 걸어 들어와(ENTER) 스케줄을 하고(ACT) 오른쪽으로 걸어 나갑니다(EXIT)
+  const ENTER_MS = 900, CARE_MS = 3200, ACT_MS = 1500, EXIT_MS = 900, STEP_MS = 110;
 
   function newScene() {
     const next = R.peekSlot(state);
@@ -496,7 +497,8 @@
     sc.t += dt;
     if (vacationPending()) return;
     if (sc.stage === 'enter' && sc.t >= (sc.next.care ? CARE_MS : ENTER_MS)) resolveScene(false);
-    else if (sc.stage === 'act' && sc.t >= ACT_MS) advanceScene();
+    else if (sc.stage === 'act' && sc.t >= ACT_MS) { sc.stage = 'exit'; sc.t = 0; }
+    else if (sc.stage === 'exit' && sc.t >= EXIT_MS) advanceScene();
   }
   function newOrFinish() {
     if (state.slot >= D.rules.slots) { R.finishMonth(state); save(); } else newScene();
@@ -513,24 +515,26 @@
     if (!tall) bg(place, ui.now);
 
     // 움직임은 320 x 180 기준으로 계산하고, 가로 화면에서는 2배로 그립니다
-    let x = 160, y = 148, dir = 'front', flip = false;
+    const home = place === 'bath' ? 180 : 160;
+    let x = home, y = 148, dir = 'front', flip = false, walk = -1;
     if (sc.stage === 'enter' && sc.t < ENTER_MS) {
-      const p = sc.t / ENTER_MS;
-      x = -16 + 176 * p; y = 148 - Math.floor(sc.t / 120) % 2 * 2; dir = 'side';
+      x = -16 + (home + 16) * (sc.t / ENTER_MS); dir = 'side'; walk = Math.floor(sc.t / STEP_MS) % 4;
     } else if (kind === 'sched') {
       const beat = Math.floor(ui.now / 280);
       if (['dance', 'concert', 'music'].includes(id)) {
         dir = ['front', 'side', 'back', 'side'][beat % 4]; flip = beat % 4 === 3; y = 148 - (beat % 2) * 4;
       } else if (id === 'walk') {
-        x = 160 + Math.sin(ui.now / 900) * 60; dir = 'side'; flip = Math.cos(ui.now / 900) < 0; y = 148 - beat % 2;
+        x = 160 + Math.sin(ui.now / 900) * 60; dir = 'side'; flip = Math.cos(ui.now / 900) < 0; walk = Math.floor(ui.now / 160) % 4;
       } else y = 148 - (beat % 3 === 0 ? 2 : 0);
     }
-    if (place === 'bath') x += 20;
     // 결과에 따라 몸짓이 달라집니다
-    if (res && res.stars === 1) { dir = 'front'; flip = false; x = 160 + (sc.t < 700 ? Math.floor(sc.t / 70) % 2 * 4 - 2 : 0); y = 150; }
+    if (res && res.stars === 1) { dir = 'front'; flip = false; walk = -1; x = home + (sc.t < 700 ? Math.floor(sc.t / 70) % 2 * 4 - 2 : 0); y = 150; }
     if (res && res.stars === 3) y -= Math.round(Math.abs(Math.sin(sc.t / 140)) * 10);
-    if (tall) return phone.watch({ sc, res, place, title, x, y, dir, flip });
-    who(x * 2, y * 2, dir, flip);
+    if (sc.stage === 'exit') {
+      x = home + (336 - home) * Math.min(1, sc.t / EXIT_MS); y = 148; dir = 'side'; flip = false; walk = Math.floor(sc.t / STEP_MS) % 4;
+    }
+    if (tall) return phone.watch({ sc, res, place, title, x, y, dir, flip, walk });
+    S.character(g, x * 2, y * 2, dir, flip, 2, walk);
 
     const d = R.dateLabel(state.week);
     const head = d.mon + '월 ' + d.week + '주 ' + DAYS[sc.index % 7] + ' ' + title;

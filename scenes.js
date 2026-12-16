@@ -6,6 +6,21 @@
 
   function r(g, x, y, w, h, c) { g.fillStyle = c; g.fillRect(x, y, w, h); }
 
+  // 걷기용: 옆모습의 다리는 34줄부터(정강이), 39줄부터(발목 아래)
+  const LEG_TOP = 34, LEG_MID = 39;
+  let backLegCanvas = null;
+  function backLeg() {
+    if (backLegCanvas) return backLegCanvas;
+    const s = C.sprite, c = document.createElement('canvas');
+    c.width = s.w; c.height = s.h - LEG_TOP;
+    const x = c.getContext('2d');
+    x.drawImage(sprite, s.side * s.w, LEG_TOP, s.w, s.h - LEG_TOP, 0, 0, s.w, s.h - LEG_TOP);
+    x.globalCompositeOperation = 'source-atop';
+    x.fillStyle = 'rgba(20,10,40,.45)';
+    x.fillRect(0, 0, c.width, c.height);
+    return (backLegCanvas = c);
+  }
+
   function room(g, wall, floor, line) {
     r(g, 0, 0, 320, 132, wall);
     r(g, 0, 132, 320, 48, floor);
@@ -151,14 +166,28 @@
       if (place === 'stage') crowd(g, t || 0, 158);
     },
     // x, y 는 발 가운데. dir: front, side, back
-    character(g, x, y, dir, flip, scale) {
+    // walk: 0~3 이면 옆모습으로 걷기(걷는 그림이 따로 없어 다리를 잘라 앞뒤로 움직입니다)
+    character(g, x, y, dir, flip, scale, walk) {
       const s = C.sprite, k = scale || 1;
       if (!sprite.complete || !sprite.naturalWidth) return;
       const sx = s[dir || 'front'] * s.w;
+      const left = -Math.floor(s.w * k / 2), top = -s.h * k;
       g.save();
       g.translate(Math.round(x), Math.round(y));
       if (flip) g.scale(-1, 1);
-      g.drawImage(sprite, sx, 0, s.w, s.h, -Math.floor(s.w * k / 2), -s.h * k, s.w * k, s.h * k);
+      if (dir !== 'side' || walk == null || walk < 0) {
+        g.drawImage(sprite, sx, 0, s.w, s.h, left, top, s.w * k, s.h * k);
+      } else {
+        // 0: 앞발 내딛기, 1: 모음(살짝 뜸), 2: 뒷발 내딛기, 3: 모음
+        const f = walk % 4, step = f === 0 ? 3 : f === 2 ? -3 : 0, bob = f % 2 ? k : 0;
+        const legs = (src, sxx, dx) => {
+          g.drawImage(src, sxx, LEG_TOP - (src === sprite ? 0 : LEG_TOP), s.w, LEG_MID - LEG_TOP, left + Math.sign(dx) * k, top + LEG_TOP * k - bob, s.w * k, (LEG_MID - LEG_TOP) * k);
+          g.drawImage(src, sxx, LEG_MID - (src === sprite ? 0 : LEG_TOP), s.w, s.h - LEG_MID, left + dx * k, top + LEG_MID * k - bob, s.w * k, (s.h - LEG_MID) * k);
+        };
+        if (step) legs(backLeg(), 0, -step);   // 뒤쪽 다리(어둡게)
+        g.drawImage(sprite, sx, 0, s.w, LEG_TOP, left, top - bob, s.w * k, LEG_TOP * k);
+        legs(sprite, sx, step);
+      }
       g.restore();
     }
   };
