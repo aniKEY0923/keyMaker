@@ -1,4 +1,4 @@
-﻿// 폰 세로 화면(240 x 420). 위에는 방, 아래에는 조작. 버튼 이름은 가로 화면과 같습니다
+// 폰 세로 화면(240 x 420). 위에는 방, 아래에는 조작. 버튼 이름은 가로 화면과 같습니다
 (function () {
   window.PhoneUI = function (h) {
     const { D, C, R, S, ui, COL, BIG, SMALL, rect, text, textC, wrap, width, dark, paper, hit, button, gauge, act } = h;
@@ -31,16 +31,27 @@
       h.icon('star', 215 - width(f), y + 4, COL.on);
     }
 
-    // 윗줄 4칸, 아랫줄 3칸
+    // 한 줄에 7칸(2026-12-18 사용자: 두 줄로 나뉘면 보기 싫음). 위에 요일, 아래에 일정. 긴 이름은 두 줄로
+    const WEEK_H = 38;
     function week(y, selected, fn) {
       const s = st();
       for (let i = 0; i < D.rules.slots; i++) {
-        const x = i < 4 ? 6 + i * 58 : 35 + (i - 4) * 58;
-        const yy = y + (i < 4 ? 0 : 23);
-        const id = s.plan[i];
-        paper(x, yy, 54, 20, i === selected ? COL.on : i === R.bookedDay(s) ? '#ffd0e0' : COL.paper);
-        textC(id ? R.SCHED[id].short : h.DAYS[i], x + 27, yy + 4, id ? COL.ink : COL.mute, SMALL);
-        if (fn) hit('week' + i, x, yy, 54, 20, () => fn(i));
+        const x = 6 + i * 33;
+        const id = s.plan[i], booked = i === R.bookedDay(s);
+        paper(x, y, 30, WEEK_H, i === selected ? COL.on : booked ? '#ffd0e0' : COL.paper);
+        if (!id) { textC(h.DAYS[i], x + 15, y + 13, booked ? '#d8508f' : COL.mute, SMALL); }
+        else {
+          textC(h.DAYS[i], x + 15, y + 3, booked ? '#d8508f' : COL.mute, SMALL);
+          rect(x + 5, y + 15, 20, 1, 'rgba(0,0,0,.12)');
+          const name = R.SCHED[id].short;
+          if (h.width(name, SMALL) <= 27) textC(name, x + 15, y + 21, COL.ink, SMALL);
+          else {
+            const half = Math.ceil(name.length / 2);
+            textC(name.slice(0, half), x + 15, y + 16, COL.ink, SMALL);
+            textC(name.slice(half), x + 15, y + 27, COL.ink, SMALL);
+          }
+        }
+        if (fn) hit('week' + i, x, y, 30, WEEK_H, () => fn(i));
       }
     }
 
