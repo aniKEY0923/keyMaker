@@ -1,4 +1,4 @@
-// 효과음. 소리 파일 없이 브라우저에서 8비트 소리를 바로 만듭니다(Web Audio).
+﻿// 효과음. 소리 파일 없이 브라우저에서 8비트 소리를 바로 만듭니다(Web Audio).
 // 브라우저는 사람이 화면을 누르기 전에는 소리를 막으므로, 처음 누를 때 켭니다.
 // 끄고 켜기는 타이틀의 '소리' 버튼. 저장 키 keymaker-sound
 (function () {
@@ -8,25 +8,8 @@
   try { on = localStorage.getItem(KEY) !== 'off'; } catch (e) {}
 
   // 아이폰(12/18): 무음 모드(벨 끔)이면 Web Audio 가 통째로 꺼집니다.
-  // 소리를 '재생' 종류로 알려 주면 무음 모드에서도 납니다(음악 앱처럼). 새 iOS 는 audioSession, 예전 iOS 는 무음 <audio> 를 한 번 틀어 같은 효과
-  try { if (navigator.audioSession) navigator.audioSession.type = 'playback'; } catch (e) {}
-  let silentEl = null;
-  function silentAudio() {
-    if (silentEl || navigator.audioSession) return;
-    // 0.1초 무음 wav 를 그 자리에서 만듭니다
-    const n = 800, buf = new ArrayBuffer(44 + n), dv = new DataView(buf);
-    const str = (o, s) => { for (let i = 0; i < s.length; i++) dv.setUint8(o + i, s.charCodeAt(i)); };
-    str(0, 'RIFF'); dv.setUint32(4, 36 + n, true); str(8, 'WAVEfmt '); dv.setUint32(16, 16, true);
-    dv.setUint16(20, 1, true); dv.setUint16(22, 1, true); dv.setUint32(24, 8000, true); dv.setUint32(28, 8000, true);
-    dv.setUint16(32, 1, true); dv.setUint16(34, 8, true); str(36, 'data'); dv.setUint32(40, n, true);
-    for (let i = 0; i < n; i++) dv.setUint8(44 + i, 128);
-    silentEl = new Audio(URL.createObjectURL(new Blob([buf], { type: 'audio/wav' })));
-    silentEl.setAttribute('playsinline', '');
-    silentEl.loop = true;
-    const p = silentEl.play();
-    if (p && p.catch) p.catch(() => { silentEl = null; });
-  }
-
+  // 게임 소리는 무음 모드를 따르는 것이 맞다고 사용자가 정함(12/18). 'ambient' 는 무음 모드면 조용하고, 듣던 음악도 끊지 않습니다
+  try { if (navigator.audioSession) navigator.audioSession.type = 'ambient'; } catch (e) {}
   function unlock() {
     const AC = window.AudioContext || window.webkitAudioContext;
     if (!AC) return;
@@ -44,7 +27,6 @@
       b.connect(ctx.destination);
       b.start(0);
     }
-    silentAudio();
   }
   // 아이폰은 손을 뗄 때(touchend, click)만 소리를 풀어 줍니다. pointerdown 만으로는 안 됨
   document.addEventListener('pointerdown', unlock, true);
