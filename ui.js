@@ -1454,6 +1454,10 @@
   // 손가락으로 쓰는 기기를 세로로 들면 세로 화면. ?phone=1 로도 볼 수 있습니다
   const forced = /[?&]phone=1/.test(location.search);
   function fit() {
+    // 폰에서 글자 입력 중에는 키보드가 화면을 가려 보이는 높이가 줄어듭니다. 그때 크기를 다시 재면
+    // 입력창과 게임이 작아졌다 커졌다 하므로, 입력 중에는 크기를 그대로 둡니다(12/18 아이폰)
+    const ae = document.activeElement;
+    if (canvas.width && ae && /^(INPUT|SELECT|TEXTAREA)$/.test(ae.tagName) && window.matchMedia('(pointer:coarse)').matches) return;
     const dpr = window.devicePixelRatio || 1;
     const view = window.visualViewport || { width: window.innerWidth, height: window.innerHeight };
     tall = forced || (window.matchMedia('(pointer:coarse)').matches && view.height > view.width);
@@ -1484,6 +1488,7 @@
     fit();
     window.addEventListener('resize', fit);
     if (window.visualViewport) window.visualViewport.addEventListener('resize', fit);
+    document.addEventListener('focusout', () => setTimeout(fit, 400));   // 입력을 마치고 키보드가 내려간 뒤 한 번 다시 맞춤
     canvas.addEventListener('pointerdown', e => {
       const r = canvas.getBoundingClientRect();
       tapAt((e.clientX - r.left) * canvas.width / r.width, (e.clientY - r.top) * canvas.height / r.height);

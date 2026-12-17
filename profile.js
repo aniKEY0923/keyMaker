@@ -5,6 +5,7 @@
     #profile{position:fixed;inset:0;z-index:4;display:flex;align-items:center;justify-content:center;background:rgba(21,18,54,.94);font:calc(var(--k,2)*10px)/1.5 Galmuri9,Galmuri11,"Malgun Gothic",sans-serif}
     #profile form{background:#fffdf5;color:#1c1724;border:3px solid #1c1724;padding:14px 18px;width:min(380px,92vw);max-height:96%;overflow:auto;display:flex;flex-direction:column;gap:8px}
     #profile input,#profile select,#profile button{font:inherit;padding:5px 8px;border:3px solid #1c1724;border-radius:0;background:#fffdf5;color:#1c1724;outline:none}
+    #profile input,#profile select{font-size:max(16px,calc(var(--k,2)*10px))}
     #profile button{box-shadow:4px 4px 0 #1c1724;margin:0 4px 4px 0}
     #profile input:focus,#profile select:focus,#profile button:focus-visible{border-color:#ff9a5c}
     #profile .row{display:flex;gap:8px}
